@@ -81,3 +81,27 @@ carries metadata plus every shipped file base64-encoded in a `files` array. See
 and the [packages tutorial](https://community.zammad.org/t/packages-tutorial/12079)
 for the workflow. There is no official build toolchain — `bin/build-zpm` in this
 repo assembles the file list.
+
+## Running on Docker
+
+A package installation of Zammad has node, a single application root and no
+separate web server container. The official Docker image has none of the three,
+and the installer reports success either way — which is why the README leads
+with a warning.
+
+**No JavaScript runtime.** The image is a production image: precompiled,
+fingerprinted assets and no node, no node_modules. CoffeeScript cannot be
+compiled there, so the frontend never reaches the browser. A derived image with
+node and pnpm costs about 350 MB; `Dockerfile.example` shows one.
+
+**One application root per container.** `Package.install` writes into the
+container it runs in. If the scheduler does not have the files, its background
+worker dies with `uninitialized constant ScheduledArticleSendJob` the moment a
+reply comes due — and, with a restart policy that gives up, stays dead.
+
+**nginx serves its own copy of `public/assets`.** Recompiling in the railsserver
+is invisible to the browser unless that directory is a volume shared by both.
+
+Skipping the vite half of `assets:precompile` via
+`VITE_RUBY_SKIP_ASSETS_PRECOMPILE_EXTENSION=true` avoids pulling 1–2 GB of
+node_modules to rebuild the Vue desktop view, which this package does not touch.

@@ -78,18 +78,15 @@ two steps follow on the server.
 
 ### Docker
 
-A Docker installation needs three things a package installation gives you for
-free:
+> **On Docker the installation succeeds but the feature stays invisible** unless
+> three things are in place. There is no error message for this.
 
-- **an image with node.** The official image ships precompiled assets and no
-  JavaScript runtime, so the asset build cannot run. `Dockerfile.example`
-  derives from the official image and adds node and pnpm, about 350 MB.
-- **installation in every Zammad container.** Each has its own `/opt/zammad`,
-  and the installer only writes into the one it runs in. A scheduler without the
-  package files dies with `uninitialized constant ScheduledArticleSendJob` the
-  moment a reply comes due.
-- **a shared `public/assets`** between the railsserver and the nginx container,
-  which otherwise keeps serving the assets baked into its own image.
+- an image with node — the official one has no JavaScript runtime, so the asset
+  build cannot run. `Dockerfile.example` is a working starting point.
+- the package installed in *every* Zammad container, not just one
+- `public/assets` shared between the railsserver and the nginx container
+
+Why each of them is needed: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#running-on-docker).
 
 ## Removal
 
