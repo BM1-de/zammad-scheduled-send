@@ -1,0 +1,44 @@
+{
+  "_comment": "The name must underscore() to the db/addon directory name — Zammad derives the migration path from it, and a space in the name breaks that.",
+  "name": "ScheduledSend",
+  "version": "0.1.0",
+  "vendor": "",
+  "license": "AGPL-3.0-or-later",
+  "url": "",
+  "description": [
+    {
+      "language": "en",
+      "text": "Write a ticket reply now, let Zammad send it later."
+    },
+    {
+      "language": "de",
+      "text": "Ticket-Antwort jetzt schreiben, von Zammad später versenden lassen."
+    }
+  ],
+  "files": [
+    {
+      "location": "db/addon/scheduled_send/20260805120000_create_scheduled_articles.rb",
+      "permission": 644
+    },
+    {
+      "location": "app/models/scheduled_article.rb",
+      "permission": 644
+    },
+    {
+      "location": "app/jobs/scheduled_article_send_job.rb",
+      "permission": 644
+    },
+    {
+      "location": "app/controllers/scheduled_articles_controller.rb",
+      "permission": 644
+    },
+    {
+      "location": "config/routes/scheduled_article.rb",
+      "permission": 644
+    },
+    {
+      "location": "app/assets/javascripts/app/controllers/ticket_zoom/article_action/scheduled_send.coffee",
+      "permission": 644
+    }
+  ]
+}

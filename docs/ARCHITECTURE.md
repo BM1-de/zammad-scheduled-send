@@ -1,0 +1,83 @@
+# Architecture
+
+## Principle: patch as little as possible
+
+Zammad's codebase moves fast, and a package that overwrites core files breaks on
+the next minor release. Everything here is therefore either a *new* file or a
+monkey patch that adds behaviour without replacing an existing method body.
+
+## Backend
+
+### Data model
+
+A scheduled reply is kept out of the ticket until it is due. `ScheduledArticle`
+holds everything needed to materialise a `Ticket::Article` later:
+
+| Column                     | Purpose                                              |
+| -------------------------- | ---------------------------------------------------- |
+| `ticket_id`                | target ticket                                        |
+| `type_id`, `sender_id`     | article type/sender, mirrors `Ticket::Article`       |
+| `subject`, `body`          | content, `content_type` decides text/html            |
+| `to`, `cc`                 | recipients                                           |
+| `send_at`                  | when it should go out (UTC)                          |
+| `state`                    | `pending` → `sent` / `canceled` / `failed`           |
+| `cancel_on_customer_reply` | drop the scheduled reply if the customer writes first |
+| `article_id`               | back-reference once it has been sent                 |
+| `error_message`            | last failure reason                                  |
+
+### Delivery
+
+`ScheduledArticleSendJob` is enqueued with `set(wait_until: send_at)`. When it
+runs it re-reads the record and aborts unless the state is still `pending` — the
+database is the single source of truth, not the queue. That way cancelling or
+rescheduling never has to hunt down a `Delayed::Job` row.
+
+Once due, the job creates a normal `Ticket::Article`. Zammad's own
+`Ticket::Article::EnqueueCommunicateEmailJob` concern then picks it up and
+`TicketArticleCommunicateEmailJob` performs the actual SMTP delivery. The
+package does not touch mail sending at all.
+
+### Cases that must not be forgotten
+
+- Ticket was merged or deleted between scheduling and sending
+- Ticket was closed in the meantime — send anyway, or cancel? (configurable)
+- Customer replied first and `cancel_on_customer_reply` is set
+- The scheduling agent lost access to the group, or was deactivated
+- `send_at` lies in the past because the queue was stalled (Zammad down,
+  worker backlog) — send immediately, but record the delay
+- Time zone: `send_at` is stored in UTC, entered in the agent's local zone
+
+## Frontend
+
+`app/assets/javascripts/app/controllers/ticket_zoom/article_action/scheduled_send.coffee`
+sits where Zammad's own ten article actions sit and is picked up by the
+`require_tree` in Zammad's asset manifest.
+
+Three Zammad mechanisms carry it, none of which patch a core file:
+
+- **`TicketZoomArticleAction`** — the registry the built-in article actions use.
+  Here it only remembers the open editor per ticket. `action()` must return the
+  list it was handed; returning anything else discards every action registered
+  before it.
+- **`Plugins`** — `App.Plugin` instantiates everything registered there once the
+  app is up and again after each login. The boot code lives there because this
+  file is evaluated before `lib/`, where `App.Event` is defined.
+- **`ui::ticket::setArticleType`** — the event the shared draft modal and the
+  reply actions use to load content back into the editor, including type,
+  recipient and subject.
+
+The attribute bar has no registry, so `App.TicketZoomAttributeBar.prototype.render`
+is wrapped at runtime — a wrapper rather than a subclass, so it survives another
+package touching the same class.
+
+Zammad 7 also ships the new Vue desktop view under `/desktop`, which this
+package does not support.
+
+## Packaging
+
+A Zammad package is a JSON file (`.szpm` in source form, `.zpm` when built) that
+carries metadata plus every shipped file base64-encoded in a `files` array. See
+[seven-io/zammad](https://github.com/seven-io/zammad) for a real-world example
+and the [packages tutorial](https://community.zammad.org/t/packages-tutorial/12079)
+for the workflow. There is no official build toolchain — `bin/build-zpm` in this
+repo assembles the file list.

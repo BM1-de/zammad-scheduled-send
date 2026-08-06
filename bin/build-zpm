@@ -1,0 +1,40 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Builds a distributable .zpm from the .szpm source module by inlining every
+# listed file as base64. Zammad ships no build toolchain, so this is it.
+#
+#   bin/build-zpm 0.1.0
+
+require 'json'
+require 'base64'
+require 'fileutils'
+
+SZPM = 'zammad_scheduled_send.szpm'
+
+version = ARGV[0]
+abort "usage: #{$PROGRAM_NAME} VERSION" if version.nil? || version.empty?
+
+root = File.expand_path('..', __dir__)
+Dir.chdir(root)
+
+package = JSON.parse(File.read(SZPM))
+package['version']   = version
+package['buildhost'] = 'localhost'
+package['builddate'] = Time.now.utc.strftime('%Y-%m-%d %H:%M:%S UTC')
+
+package['files'] = package['files'].map do |entry|
+  location = entry['location']
+  abort "missing file: #{location}" if !File.exist?(location)
+
+  entry.merge(
+    'encode'  => 'base64',
+    'content' => Base64.strict_encode64(File.read(location)),
+  )
+end
+
+FileUtils.mkdir_p('build')
+target = "build/zammad_scheduled_send-#{version}.zpm"
+File.write(target, JSON.pretty_generate(package))
+
+puts "wrote #{target} (#{package['files'].size} files)"

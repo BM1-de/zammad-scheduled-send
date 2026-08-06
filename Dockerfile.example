@@ -1,0 +1,28 @@
+# Zammad with a JavaScript runtime, so package assets can be compiled the
+# regular way.
+#
+# The official image is a production image: it ships precompiled assets and no
+# node at all, which means a package that adds a CoffeeScript file cannot be
+# built there. Zammad's own "rake zammad:package:precompile" needs node and
+# pnpm, so we add them.
+#
+# This is the same thing anyone running Zammad in Docker has to do to install a
+# package with frontend code — see README.
+ARG ZAMMAD_VERSION=7.1.2-0000
+FROM ghcr.io/zammad/zammad:${ZAMMAD_VERSION}
+
+USER root
+
+# package.json asks for node >= 24 and pnpm >= 10.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends curl ca-certificates \
+ && curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
+ && apt-get install -y --no-install-recommends nodejs \
+ && corepack enable \
+ && corepack prepare pnpm@10.33.3 --activate \
+ && apt-get clean \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN node --version && pnpm --version
+
+USER zammad
