@@ -11,15 +11,22 @@ later point in time — the "send later" feature that Zammad itself does not off
 
 ## What it looks like
 
-![A scheduled reply in the ticket](docs/screenshot.png)
-
-A reply that has not gone out yet sits in the thread like any other message,
-framed to say it is not final, with the time it is due underneath.
-
 **Send later…** sits in the dropdown next to *Update*, above Draft and Macros.
+Nothing is added to the compose area — the control only appears when it is
+asked for.
+
+![The Send later entry in the Update dropdown](docs/screenshot-menu.png)
+
 It opens a dialog with a time picker, defaulting to an hour from now, and lists
-replies that are already waiting so they can be called back. Nothing is added to
-the compose area — the control only appears when it is asked for.
+replies that are already waiting so they can be called back.
+
+![The scheduling dialog with the time picker](docs/screenshot-dialog.png)
+
+A reply that has not gone out yet then sits in the thread like any other
+message, framed to say it is not final, with the time it is due underneath and
+the two actions that matter on it.
+
+![A scheduled reply in the ticket](docs/screenshot.png)
 
 ## Why
 
