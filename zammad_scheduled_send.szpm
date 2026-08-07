@@ -1,7 +1,7 @@
 {
   "_comment": "The name must underscore() to the db/addon directory name — Zammad derives the migration path from it, and a space in the name breaks that.",
   "name": "ScheduledSend",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "vendor": "",
   "license": "AGPL-3.0-or-later",
   "url": "",

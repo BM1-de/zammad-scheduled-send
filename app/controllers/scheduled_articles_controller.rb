@@ -11,6 +11,7 @@ class ScheduledArticlesController < ApplicationController
     record = ScheduledArticle.new(scheduled_article_params)
     authorize_ticket_access!(record.ticket_id)
     record.save!
+    discard_shared_draft(record.ticket, params[:shared_draft_id])
 
     render json: record, status: :created
   end
@@ -39,6 +40,22 @@ class ScheduledArticlesController < ApplicationController
 
   def authorize_ticket_access!(ticket_id)
     authorize!(Ticket.find(ticket_id), :update?)
+  end
+
+  # Sending a reply consumes the shared draft it was written in — Zammad does
+  # that in TicketsController#handle_shared_draft. Scheduling has to do the
+  # same, otherwise the draft stays behind and the reply exists twice.
+  def discard_shared_draft(ticket, shared_draft_id)
+    return if shared_draft_id.blank?
+
+    draft = Ticket::SharedDraftZoom.find_by(id: shared_draft_id)
+    return if draft.nil?
+
+    if draft.ticket != ticket
+      raise Exceptions::UnprocessableContent, __('Shared draft cannot be selected for this ticket.')
+    end
+
+    draft.destroy
   end
 
   def scheduled_article_params

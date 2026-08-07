@@ -56,11 +56,12 @@ package, so it is compiled during installation.
 
 ## Installation
 
-Build the package, install it, run the post-install step, restart Zammad:
+Download the `.zpm` from the
+[releases page](https://github.com/BM1-de/zammad-scheduled-send/releases),
+install it, run the post-install step, restart Zammad:
 
 ```
-bin/build-zpm 0.1.0
-zammad run rake zammad:package:install /path/to/zammad_scheduled_send-0.1.0.zpm
+zammad run rake zammad:package:install /path/to/zammad_scheduled_send-0.1.1.zpm
 zammad run rake zammad:package:post_install
 systemctl restart zammad
 ```
@@ -74,7 +75,8 @@ processes do not know the new routes, and the package sits there doing nothing �
 `/api/v1/scheduled_articles` answers 404 rather than 403.
 
 The package can also be uploaded under *Manage → System → Packages*; the same
-two steps follow on the server.
+two steps follow on the server. To build the `.zpm` from source instead of
+downloading it: `bin/build-zpm 0.1.1`.
 
 ### Docker
 
@@ -91,7 +93,7 @@ Why each of them is needed: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#running-
 ## Removal
 
 ```
-zammad run rake zammad:package:uninstall /path/to/zammad_scheduled_send-0.1.0.zpm
+zammad run rake zammad:package:uninstall /path/to/zammad_scheduled_send-0.1.1.zpm
 zammad run rake zammad:package:post_install
 systemctl restart zammad
 ```

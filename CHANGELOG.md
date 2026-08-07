@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.1.1] — 2026-08-07
 
 ### Changed
 
@@ -39,6 +39,12 @@ All notable changes to this project are documented here. The format follows
   expiring, so the validation only applies when it is created.
 
 ### Fixed
+
+- A shared draft was left behind when scheduling from it. Sending immediately
+  consumes the draft — scheduling now does the same, mirroring
+  `TicketsController#handle_shared_draft` including the check that the draft
+  belongs to the ticket. Otherwise the reply existed twice: once scheduled,
+  once still sitting in the drafts.
 
 - Reject scheduling an email without a recipient. Switching the article type to
   email leaves Zammad's To field empty — only the reply action fills it — so the

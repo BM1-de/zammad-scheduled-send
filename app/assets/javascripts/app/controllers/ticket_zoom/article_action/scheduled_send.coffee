@@ -227,6 +227,8 @@ showModal = (ticket, params, suggestion, pending) ->
           to:           params.to
           cc:           params.cc
           send_at:      when_.toISOString()
+          # Consumes the shared draft, exactly as sending immediately does.
+          shared_draft_id: params.shared_draft_id
         )
         success: ->
           notify('success', 'Reply scheduled.')
