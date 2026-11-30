@@ -4,10 +4,11 @@ A Zammad package that lets agents write a reply now and have Zammad send it at a
 later point in time — the "send later" feature that Zammad itself does not offer
 ([feature request open since 2020](https://community.zammad.org/t/schedule-an-email-to-send/12015)).
 
-> **Status: working prototype.** Scheduling a reply from the ticket editor and
-> having it delivered at the chosen time is verified end to end on Zammad
-> 7.1.2. Attachments, recurring schedules and the new Vue desktop view are not
-> supported yet. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
+> **Status: working prototype.** Scheduling a reply and having it delivered at
+> the chosen time is verified end to end on Zammad 7.1.2 (classic interface)
+> and 7.3 (classic interface and new desktop view). Attachments and recurring
+> schedules are not supported yet. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+> for the design.
 
 ## What it looks like
 
@@ -54,6 +55,15 @@ it.
 The frontend is a CoffeeScript file in Zammad's asset pipeline, like any other
 package, so it is compiled during installation.
 
+## In the new desktop view
+
+The desktop view (`/desktop`) has no place for extra actions next to *Update*,
+so there *Send later* is a tab of its own in the ticket sidebar (clock icon):
+write the email reply, open the tab, pick the time – *In one hour*, *Tomorrow
+8:00* or any date – and click *Schedule*. The reply closes, the tab lists it
+with *Edit* (back into the editor) and *Discard*; the badge shows how many
+replies are waiting.
+
 ## Installation
 
 Download the `.zpm` from the
@@ -61,7 +71,7 @@ Download the `.zpm` from the
 install it, run the post-install step, restart Zammad:
 
 ```
-zammad run rake zammad:package:install /path/to/zammad_scheduled_send-0.1.1.zpm
+zammad run rake zammad:package:install /path/to/zammad_scheduled_send-0.2.0.zpm
 zammad run rake zammad:package:post_install
 systemctl restart zammad
 ```
@@ -76,7 +86,7 @@ processes do not know the new routes, and the package sits there doing nothing �
 
 The package can also be uploaded under *Manage → System → Packages*; the same
 two steps follow on the server. To build the `.zpm` from source instead of
-downloading it: `bin/build-zpm 0.1.1`.
+downloading it: `bin/build-zpm 0.2.0`.
 
 ### Docker
 
@@ -93,7 +103,7 @@ Why each of them is needed: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#running-
 ## Removal
 
 ```
-zammad run rake zammad:package:uninstall /path/to/zammad_scheduled_send-0.1.1.zpm
+zammad run rake zammad:package:uninstall /path/to/zammad_scheduled_send-0.2.0.zpm
 zammad run rake zammad:package:post_install
 systemctl restart zammad
 ```

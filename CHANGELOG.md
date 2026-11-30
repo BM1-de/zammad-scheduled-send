@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.2.0 – 2026-11-30
+
+- New desktop view (`/desktop`): *Send later* as a ticket sidebar tab – schedule
+  the email reply being written, list, edit and discard scheduled replies
+- The endpoint accepts the article type and sender by name
+- German translations as a `.po` file for Zammad's translation sync
+
 ## [0.1.1] — 2026-08-07
 
 ### Changed

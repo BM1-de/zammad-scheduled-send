@@ -70,8 +70,25 @@ The attribute bar has no registry, so `App.TicketZoomAttributeBar.prototype.rend
 is wrapped at runtime — a wrapper rather than a subclass, so it survives another
 package touching the same class.
 
-Zammad 7 also ships the new Vue desktop view under `/desktop`, which this
-package does not support.
+### Desktop view
+
+The Vue desktop view under `/desktop` has no registry for the actions of the
+*Update* split button – adding one there would mean replacing a core file. Its
+ticket sidebar, however, loads every plugin file in
+`TicketSidebar/plugins/` via `import.meta.glob`, and the sidebar context carries
+the ticket form. `plugins/scheduled-send.ts` registers a sidebar that
+
+- reads the open reply from `form.values.article` (type, To, CC, subject,
+  body including signature) and posts it to the same REST endpoint,
+- closes the reply the way *discard* does: reset the `article` group and run
+  the form updater, which then reports `newArticlePresent: false`,
+- takes a reply back by writing its values into the `article` group; the form
+  updater opens the reply panel again.
+
+The endpoint accepts `type` and `sender` by name, since the desktop view does
+not know their ids. Strings come from `i18n/scheduled_send.de-de.po`, which
+Zammad's translation sync picks up. Shared drafts are not consumed from the
+desktop view yet.
 
 ## Packaging
 
@@ -102,6 +119,5 @@ reply comes due — and, with a restart policy that gives up, stays dead.
 **nginx serves its own copy of `public/assets`.** Recompiling in the railsserver
 is invisible to the browser unless that directory is a volume shared by both.
 
-Skipping the vite half of `assets:precompile` via
-`VITE_RUBY_SKIP_ASSETS_PRECOMPILE_EXTENSION=true` avoids pulling 1–2 GB of
-node_modules to rebuild the Vue desktop view, which this package does not touch.
+Since 0.2.0 the package ships desktop view files too, so the full
+`assets:precompile` including the vite build is needed.

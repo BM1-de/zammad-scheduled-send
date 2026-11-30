@@ -8,7 +8,7 @@ class ScheduledArticlesController < ApplicationController
 
   # POST /api/v1/scheduled_articles
   def create
-    record = ScheduledArticle.new(scheduled_article_params)
+    record = ScheduledArticle.new(scheduled_article_params.merge(type_and_sender_by_name))
     authorize_ticket_access!(record.ticket_id)
     record.save!
     discard_shared_draft(record.ticket, params[:shared_draft_id])
@@ -56,6 +56,14 @@ class ScheduledArticlesController < ApplicationController
     end
 
     draft.destroy
+  end
+
+  # The desktop view knows article types and senders by name, not by id.
+  def type_and_sender_by_name
+    resolved = {}
+    resolved[:type_id]   = Ticket::Article::Type.lookup(name: params[:type])&.id     if params[:type_id].blank? && params[:type].present?
+    resolved[:sender_id] = Ticket::Article::Sender.lookup(name: params[:sender])&.id if params[:sender_id].blank? && params[:sender].present?
+    resolved
   end
 
   def scheduled_article_params

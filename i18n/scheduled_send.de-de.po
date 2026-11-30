@@ -1,0 +1,58 @@
+msgid ""
+msgstr ""
+"Language: de-de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Back in the editor — schedule it again when you are done."
+msgstr "Zurück im Editor — nach dem Bearbeiten erneut planen."
+
+msgid "In one hour"
+msgstr "In einer Stunde"
+
+msgid "Please fill in a recipient in the To field."
+msgstr "Bitte im Feld AN einen Empfänger eintragen."
+
+msgid "Please pick a point in time."
+msgstr "Bitte einen Zeitpunkt wählen."
+
+msgid "Please send or discard the open reply first."
+msgstr "Bitte zuerst die offene Antwort senden oder verwerfen."
+
+msgid "Please write the reply first."
+msgstr "Bitte zuerst die Antwort schreiben."
+
+msgid "Reply scheduled."
+msgstr "Antwort geplant."
+
+msgid "Schedule"
+msgstr "Planen"
+
+msgid "Scheduled replies"
+msgstr "Geplante Antworten"
+
+msgid "Scheduled reply discarded."
+msgstr "Geplante Antwort verworfen."
+
+msgid "Scheduling failed."
+msgstr "Planen fehlgeschlagen."
+
+msgid "Scheduling works for email replies only."
+msgstr "Planen ist nur für E-Mail-Antworten möglich."
+
+msgid "Send at"
+msgstr "Senden am"
+
+msgid "Send later"
+msgstr "Später senden"
+
+msgid "Send the email reply you are writing at a later point in time:"
+msgstr "Die E-Mail-Antwort, die Sie gerade schreiben, später senden:"
+
+msgid "The chosen time is in the past."
+msgstr "Der gewählte Zeitpunkt liegt in der Vergangenheit."
+
+msgid "Tomorrow 8:00"
+msgstr "Morgen 8:00"
+
+msgid "Write an email reply first, then choose here when it should go out."
+msgstr "Schreiben Sie zuerst eine E-Mail-Antwort und wählen Sie dann hier, wann sie rausgehen soll."
