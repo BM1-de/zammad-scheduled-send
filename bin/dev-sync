@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Push the current package sources into the running DDEV test stack.
+#
+#   bin/dev-sync            copy changed Ruby files, restart Rails
+#   bin/dev-sync --install  build a .zpm and run Package.install (first time,
+#                           or whenever the migration changed)
+#
+# Bind mounts are deliberately not used: Package.install renames existing files
+# before writing them, which fails on a bind-mounted file.
+
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+PROJECT="${DDEV_PROJECT:-zammad-scheduled-send}"
+RAILS="ddev-${PROJECT}-zammad-railsserver-1"
+WORKERS=("ddev-${PROJECT}-zammad-scheduler-1" "ddev-${PROJECT}-zammad-websocket-1")
+
+FILES=(
+  app/models/scheduled_article.rb
+  app/jobs/scheduled_article_send_job.rb
+  app/controllers/scheduled_articles_controller.rb
+  config/routes/scheduled_article.rb
+  app/assets/javascripts/app/controllers/ticket_zoom/article_action/scheduled_send.coffee
+)
+
+# CoffeeScript has to go through Sprockets. The vite half of assets:precompile
+# is skipped: it would need node_modules for the Vue desktop, which this package
+# does not touch.
+precompile() {
+  echo "compiling assets (this takes a few minutes)..."
+  docker exec -u zammad -w /opt/zammad "$RAILS" \
+    env VITE_RUBY_SKIP_ASSETS_PRECOMPILE_EXTENSION=true \
+    bundle exec rake assets:precompile
+}
+
+copy_sources() {
+  # Every Zammad container carries its own /opt/zammad, and Package.install only
+  # writes into the one it runs in. Without this the scheduler dies with
+  # "uninitialized constant ScheduledArticleSendJob" the moment a job comes due.
+  for target in "$RAILS" "${WORKERS[@]}"; do
+    for file in "${FILES[@]}"; do
+      # docker cp will not create intermediate directories.
+      docker exec -u root "$target" mkdir -p "/opt/zammad/$(dirname "$file")"
+      docker cp "$file" "${target}:/opt/zammad/${file}"
+    done
+  done
+}
+
+if [[ "${1:-}" == "--install" ]]; then
+  # A rising version each run: Package.install refuses an identical one, and
+  # Zammad treats a higher version as an upgrade, removing the old files itself.
+  version="0.1.0-dev.$(date +%s)"
+  ruby bin/build-zpm "$version"
+  docker cp "build/zammad_scheduled_send-${version}.zpm" "${RAILS}:/tmp/pkg.zpm"
+  # Package.install only copies files; pending migrations are a separate step.
+  docker exec -u zammad -w /opt/zammad "$RAILS" \
+    bundle exec rails r 'Package.install(file: "/tmp/pkg.zpm"); Package.migration_execute'
+  copy_sources
+  precompile
+  echo "package installed, migrated and assets compiled"
+else
+  copy_sources
+  echo "sources copied"
+fi
+
+echo "restarting containers..."
+# start first: a worker that died on a missing constant is stopped, and
+# docker restart on a stopped container is fine, but this keeps both cases equal.
+docker start "$RAILS" "${WORKERS[@]}" >/dev/null 2>&1 || true
+docker restart "$RAILS" "${WORKERS[@]}" >/dev/null
+echo "done"

@@ -1,2 +1,9 @@
 *.zpm
 /build/
+/tmp/
+.DS_Store
+.env
+.env.*
+*.local
+.idea/
+.vscode/

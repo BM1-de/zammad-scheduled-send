@@ -1,0 +1,13 @@
+name: zammad-scheduled-send
+type: generic
+
+# The web container plays no role here — Zammad is Rails, not PHP. DDEV is used
+# purely as the orchestrator: it starts the Zammad services defined in
+# docker-compose.zammad.yaml, puts them behind its router with a trusted
+# certificate and gives us the familiar `ddev start` / `ddev stop` workflow.
+#
+# Zammad UI: https://zammad-scheduled-send.ddev.site
+# Mailpit:   https://zammad-scheduled-send.ddev.site:8126
+omit_containers: [db]
+
+web_environment: []

@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# End-to-end regression test against the running DDEV stack.
+#
+#   bin/test-e2e
+#
+# Covers what actually breaks: the REST endpoints, the delivery job, and the
+# mail leaving through Zammad's own pipeline. RSpec is not an option here — the
+# official image is a production image without the test gems or Zammad's spec
+# helpers, so specs would need a full source checkout.
+#
+# Everything it creates is removed again at the end.
+
+set -uo pipefail
+
+PROJECT="${DDEV_PROJECT:-zammad-scheduled-send}"
+RAILS="ddev-${PROJECT}-zammad-railsserver-1"
+BASE="https://${PROJECT}.ddev.site"
+CURL=(curl -sk --max-time 30 --resolve "${PROJECT}.ddev.site:443:127.0.0.1")
+
+pass=0
+fail=0
+
+check() { # check <description> <actual> <expected>
+  if [[ "$2" == "$3" ]]; then
+    printf '  ok    %s\n' "$1"
+    pass=$((pass + 1))
+  else
+    printf '  FAIL  %s — erwartet "%s", war "%s"\n' "$1" "$3" "$2"
+    fail=$((fail + 1))
+  fi
+}
+
+rails_run() {
+  docker exec -i -u zammad -w /opt/zammad "$RAILS" bundle exec rails r - 2>/dev/null
+}
+
+echo "Vorbereiten…"
+SETUP=$(rails_run <<'RUBY'
+UserInfo.current_user_id = 1
+customer = User.find_by(email: 'e2e@example.com') || User.create!(
+  firstname: 'E2E', lastname: 'Test', email: 'e2e@example.com',
+  roles: Role.where(name: 'Customer'),
+)
+agent = User.find_by(email: 'e2e-agent@example.com') || User.create!(
+  firstname: 'E2E', lastname: 'Agent', email: 'e2e-agent@example.com',
+  roles: Role.where(name: %w[Agent Admin]),
+)
+agent.group_ids_access_map = Group.all.each_with_object({}) { |g, h| h[g.id] = ['full'] }
+agent.save!
+
+ticket = Ticket.create!(
+  title: 'scheduled-send e2e', group: Group.first, customer: customer,
+  state: Ticket::State.find_by(name: 'open'), priority: Ticket::Priority.find_by(name: '2 normal'),
+)
+
+Token.where(user_id: agent.id, action: 'api').destroy_all
+token = Token.create!(action: 'api', user_id: agent.id, persistent: true,
+                      name: 'scheduled-send e2e', preferences: { permission: %w[ticket.agent admin] })
+
+puts "#{ticket.id}|#{token.token}|#{Ticket::Article::Type.lookup(name: 'email').id}|" \
+     "#{Ticket::Article::Sender.lookup(name: 'Agent').id}|#{customer.email}"
+RUBY
+)
+IFS='|' read -r TICKET_ID TOKEN TYPE_ID SENDER_ID CUSTOMER <<< "$(echo "$SETUP" | tail -1)"
+
+if [[ -z "${TOKEN:-}" ]]; then
+  echo "Vorbereitung fehlgeschlagen — läuft der Stack?"
+  exit 1
+fi
+AUTH=(-H "Authorization: Token token=${TOKEN}" -H 'Content-Type: application/json')
+
+echo
+echo "REST-Endpunkte"
+
+SEND_AT=$(date -u -v+2M +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '+2 minutes' +%Y-%m-%dT%H:%M:%SZ)
+CREATE=$("${CURL[@]}" "${AUTH[@]}" -X POST "$BASE/api/v1/scheduled_articles" \
+  -d "{\"ticket_id\":$TICKET_ID,\"type_id\":$TYPE_ID,\"sender_id\":$SENDER_ID,\"subject\":\"e2e\",
+       \"body\":\"e2e body\",\"content_type\":\"text/html\",\"to\":\"$CUSTOMER\",\"send_at\":\"$SEND_AT\"}")
+ID=$(echo "$CREATE" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("id",""))' 2>/dev/null)
+STATE=$(echo "$CREATE" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("state",""))' 2>/dev/null)
+check "create legt einen Eintrag an" "$([[ -n $ID ]] && echo ja || echo nein)" "ja"
+check "create ist pending" "$STATE" "pending"
+
+LIST=$("${CURL[@]}" "${AUTH[@]}" "$BASE/api/v1/scheduled_articles?ticket_id=$TICKET_ID")
+FOUND=$(echo "$LIST" | python3 -c "import json,sys; print('ja' if any(e['id']==$ID for e in json.load(sys.stdin)) else 'nein')" 2>/dev/null)
+check "index listet ihn" "$FOUND" "ja"
+
+# Ohne Empfänger muss es abgelehnt werden — sonst entsteht ein Artikel, der nie
+# zugestellt werden kann, und der Job meldet trotzdem Erfolg.
+NO_TO=$("${CURL[@]}" "${AUTH[@]}" -o /dev/null -w '%{http_code}' -X POST "$BASE/api/v1/scheduled_articles" \
+  -d "{\"ticket_id\":$TICKET_ID,\"type_id\":$TYPE_ID,\"sender_id\":$SENDER_ID,
+       \"body\":\"ohne Empfaenger\",\"send_at\":\"$SEND_AT\"}")
+check "create ohne Empfänger wird abgelehnt" "$([[ $NO_TO == 4* ]] && echo abgelehnt || echo "$NO_TO")" "abgelehnt"
+
+PAST=$(date -u -v-5M +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '-5 minutes' +%Y-%m-%dT%H:%M:%SZ)
+IN_PAST=$("${CURL[@]}" "${AUTH[@]}" -o /dev/null -w '%{http_code}' -X POST "$BASE/api/v1/scheduled_articles" \
+  -d "{\"ticket_id\":$TICKET_ID,\"type_id\":$TYPE_ID,\"sender_id\":$SENDER_ID,\"body\":\"rueckwaerts\",
+       \"to\":\"$CUSTOMER\",\"send_at\":\"$PAST\"}")
+check "create mit vergangenem Zeitpunkt wird abgelehnt" "$([[ $IN_PAST == 4* ]] && echo abgelehnt || echo "$IN_PAST")" "abgelehnt"
+
+DEL=$("${CURL[@]}" "${AUTH[@]}" -X DELETE "$BASE/api/v1/scheduled_articles/$ID" \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin).get("state",""))' 2>/dev/null)
+check "destroy setzt auf canceled" "$DEL" "canceled"
+
+# Ein Entwurf, aus dem heraus geplant wird, muss verschwinden — beim sofortigen
+# Senden tut Zammad das auch. Sonst steht die Antwort zweimal da.
+DRAFT_ID=$(rails_run <<RUBY
+UserInfo.current_user_id = 1
+d = Ticket::SharedDraftZoom.create!(ticket_id: $TICKET_ID, ticket_attributes: {},
+  new_article: { body: 'e2e draft', type: 'email', to: '$CUSTOMER', internal: false })
+puts d.id
+RUBY
+)
+DRAFT_ID=$(echo "$DRAFT_ID" | tail -1 | tr -d '[:space:]')
+"${CURL[@]}" "${AUTH[@]}" -o /dev/null -X POST "$BASE/api/v1/scheduled_articles" \
+  -d "{\"ticket_id\":$TICKET_ID,\"type_id\":$TYPE_ID,\"sender_id\":$SENDER_ID,\"body\":\"aus Entwurf\",
+       \"to\":\"$CUSTOMER\",\"send_at\":\"$SEND_AT\",\"shared_draft_id\":$DRAFT_ID}"
+UEBRIG=$(rails_run <<RUBY
+puts Ticket::SharedDraftZoom.where(id: $DRAFT_ID).count
+RUBY
+)
+check "Entwurf wird beim Planen verbraucht" "$(echo "$UEBRIG" | tail -1 | tr -d '[:space:]')" "0"
+
+echo
+echo "Zustellung (wartet bis zu 90 s)"
+
+MAIL_BEFORE=$("${CURL[@]}" --resolve "${PROJECT}.ddev.site:8126:127.0.0.1" \
+  "https://${PROJECT}.ddev.site:8126/api/v1/messages" \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin).get("total",0))' 2>/dev/null)
+
+DUE=$(rails_run <<RUBY
+UserInfo.current_user_id = 1
+sa = ScheduledArticle.create!(
+  ticket_id: $TICKET_ID, type_id: $TYPE_ID, sender_id: $SENDER_ID,
+  subject: 'e2e delivery', body: 'e2e delivery body', content_type: 'text/html',
+  to: '$CUSTOMER', send_at: 20.seconds.from_now,
+)
+puts sa.id
+RUBY
+)
+DUE_ID=$(echo "$DUE" | tail -1 | tr -d '[:space:]')
+
+FINAL=""
+for _ in $(seq 1 18); do
+  sleep 5
+  FINAL=$(rails_run <<RUBY
+sa = ScheduledArticle.find($DUE_ID)
+puts "#{sa.state}|#{sa.article_id}"
+RUBY
+)
+  FINAL=$(echo "$FINAL" | tail -1)
+  [[ "$FINAL" == pending* ]] || break
+done
+
+check "geplante Antwort wurde versendet" "${FINAL%%|*}" "sent"
+ARTICLE_ID="${FINAL##*|}"
+check "ein Artikel wurde erzeugt" "$([[ -n $ARTICLE_ID && $ARTICLE_ID != '-' ]] && echo ja || echo nein)" "ja"
+
+sleep 3
+MAIL_AFTER=$("${CURL[@]}" --resolve "${PROJECT}.ddev.site:8126:127.0.0.1" \
+  "https://${PROJECT}.ddev.site:8126/api/v1/messages" \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin).get("total",0))' 2>/dev/null)
+check "eine Mail ist rausgegangen" "$([[ ${MAIL_AFTER:-0} -gt ${MAIL_BEFORE:-0} ]] && echo ja || echo nein)" "ja"
+
+echo
+echo "Aufräumen…"
+rails_run <<RUBY >/dev/null
+UserInfo.current_user_id = 1
+ScheduledArticle.where(ticket_id: $TICKET_ID).destroy_all
+Ticket.find_by(id: $TICKET_ID)&.destroy!
+Token.where(name: 'scheduled-send e2e').destroy_all
+RUBY
+
+echo
+printf '%d bestanden, %d fehlgeschlagen\n' "$pass" "$fail"
+[[ $fail -eq 0 ]]

@@ -1,0 +1,176 @@
+# Zammad test stack, adapted from the official zammad-docker-compose.
+#
+# Differences on purpose:
+#   - no Elasticsearch (saves ~1.5 GB RAM; Zammad runs fine without it, search
+#     is just slower and less clever)
+#   - no backup service
+#   - Mailpit instead of a real mail server, so no test ever reaches a customer
+#   - restart: unless-stopped, like upstream: Zammad deliberately terminates its
+#     app containers after a package install or an app version change and
+#     expects the runtime to bring them back. "on-failure" is not enough — after
+#     a host reboot the dependencies exit with 0 and stay down while the app
+#     containers come back, leaving a half-up stack that DDEV reports as paused.
+---
+x-zammad-shared: &zammad-shared
+  # Derived image with node, so package assets compile the regular way.
+  # Built from .ddev/Dockerfile.zammad — see README.
+  image: zammad-with-node:${ZAMMAD_VERSION:-7.1.2}
+  init: true
+  restart: unless-stopped
+  labels:
+    com.ddev.site-name: ${DDEV_SITENAME}
+    com.ddev.approot: ${DDEV_APPROOT}
+  environment: &zammad-env
+    MEMCACHE_SERVERS: zammad-memcached:11211
+    POSTGRESQL_DB: zammad_production
+    POSTGRESQL_HOST: zammad-postgresql
+    POSTGRESQL_USER: zammad
+    POSTGRESQL_PASS: zammad
+    POSTGRESQL_PORT: 5432
+    REDIS_URL: redis://zammad-redis:6379
+    ELASTICSEARCH_ENABLED: "false"
+    TZ: Europe/Berlin
+    ZAMMAD_HTTP_TYPE: https
+    # Traefik terminates TLS and forwards plain HTTP, so Zammad's nginx would
+    # pass X-Forwarded-Proto: http. Rails then compares the browser's
+    # "Origin: https://..." against its own http base URL and rejects every
+    # login with "security token invalid". Pin the scheme and trust the Docker
+    # networks the router sits on.
+    NGINX_SERVER_SCHEME: https
+    RAILS_TRUSTED_PROXIES: 127.0.0.1,::1,172.16.0.0/12,192.168.64.0/20
+    # Only read by db/seeds.rb, which runs on the very first init. On an
+    # existing database the `fqdn` setting has to be updated in Rails instead.
+    ZAMMAD_FQDN: ${DDEV_SITENAME}.ddev.site
+  volumes:
+    - zammad-storage:/opt/zammad/storage
+    # Shared so a recompile in the railsserver is visible to nginx, which
+    # otherwise serves assets from its own copy inside the image.
+    - zammad-assets:/opt/zammad/public/assets
+    # No bind mounts for the package sources: Package.install renames existing
+    # files to *.save before writing, which fails with EBUSY on a bind-mounted
+    # file. bin/dev-sync copies them in instead — same path production takes.
+  depends_on:
+    zammad-memcached:
+      condition: service_healthy
+    zammad-postgresql:
+      condition: service_healthy
+    zammad-redis:
+      condition: service_healthy
+
+services:
+  zammad-postgresql:
+    image: postgres:17.10-alpine
+    restart: unless-stopped
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: ${DDEV_APPROOT}
+    environment:
+      POSTGRES_DB: zammad_production
+      POSTGRES_USER: zammad
+      POSTGRES_PASSWORD: zammad
+    volumes:
+      - postgresql-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zammad -d zammad_production"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+
+  zammad-redis:
+    image: redis:8.10-alpine
+    restart: unless-stopped
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: ${DDEV_APPROOT}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+
+  zammad-memcached:
+    image: memcached:1.6.45-alpine
+    command: memcached -m 256M
+    restart: unless-stopped
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: ${DDEV_APPROOT}
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "11211"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+
+  zammad-init:
+    <<: *zammad-shared
+    command: ["zammad-init"]
+    restart: unless-stopped
+    user: 0:0
+
+  zammad-railsserver:
+    <<: *zammad-shared
+    command: ["zammad-railsserver"]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:3000"]
+      interval: 30s
+      timeout: 5s
+      # The very first boot runs all migrations and the seed in zammad-init
+      # while the railsserver just waits — that takes far longer than the 120s
+      # the upstream compose file allows.
+      start_period: 900s
+      retries: 3
+
+  zammad-scheduler:
+    <<: *zammad-shared
+    command: ["zammad-scheduler"]
+
+  zammad-websocket:
+    <<: *zammad-shared
+    command: ["zammad-websocket"]
+
+  zammad-nginx:
+    <<: *zammad-shared
+    command: ["zammad-nginx"]
+    init: false
+    # Explicit name required: the DDEV router addresses additional services by
+    # container name, and Compose would otherwise append a "-1" replica suffix
+    # that the generated Traefik config does not know about.
+    container_name: ddev-${DDEV_SITENAME}-zammad-nginx
+    environment:
+      <<: *zammad-env
+      VIRTUAL_HOST: $DDEV_HOSTNAME
+      # Portless: docker-compose.override.yaml frees 80/443 on the web container.
+      HTTP_EXPOSE: "80:8080"
+      HTTPS_EXPOSE: "443:8080"
+    expose:
+      - "8080"
+    depends_on:
+      zammad-railsserver:
+        condition: service_healthy
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    container_name: ddev-${DDEV_SITENAME}-mailpit
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: ${DDEV_APPROOT}
+    environment:
+      VIRTUAL_HOST: $DDEV_HOSTNAME
+      # 8025/8026 are taken by the Mailpit built into DDEV's web container.
+      HTTP_EXPOSE: "8125:8025"
+      HTTPS_EXPOSE: "8126:8025"
+    expose:
+      - "8025"
+      - "1025"
+
+volumes:
+  zammad-assets:
+  postgresql-data:
+  redis-data:
+  zammad-storage:

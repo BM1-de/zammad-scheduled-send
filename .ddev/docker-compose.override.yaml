@@ -1,0 +1,16 @@
+# Ports 80/443 belong to the web container only because DDEV's own compose
+# template hands it HTTP_EXPOSE=80:80 / HTTPS_EXPOSE=443:80. We take those two
+# entries away so zammad-nginx can claim them (see docker-compose.zammad.yaml)
+# and Zammad answers on the portless URL.
+#
+# 8025/8026 stay: that mapping is where DDEV's own Mailpit lives. It is unused
+# here, but removing it changes nothing for us and keeps the diff small.
+#
+# Both halves must ship together — if web and zammad-nginx both claim the 443
+# entrypoint, two Traefik routers share an identical host rule and the result is
+# undefined.
+services:
+  web:
+    environment:
+      HTTP_EXPOSE: "8025:8025"
+      HTTPS_EXPOSE: "8026:8025"

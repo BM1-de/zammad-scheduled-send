@@ -109,7 +109,7 @@ with a warning.
 **No JavaScript runtime.** The image is a production image: precompiled,
 fingerprinted assets and no node, no node_modules. CoffeeScript cannot be
 compiled there, so the frontend never reaches the browser. A derived image with
-node and pnpm costs about 350 MB; `Dockerfile.example` shows one.
+node and pnpm costs about 350 MB; [`.ddev/Dockerfile.zammad`](../.ddev/Dockerfile.zammad) shows one.
 
 **One application root per container.** `Package.install` writes into the
 container it runs in. If the scheduler does not have the files, its background

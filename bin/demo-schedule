@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Create a realistic ticket with an inbound customer mail and schedule a reply,
+# so the feature can be watched without a UI.
+#
+#   bin/demo-schedule           reply goes out in 3 minutes
+#   bin/demo-schedule 1         ... in 1 minute
+#
+# Watch it happen: open the printed ticket URL and leave it open. The article
+# appears on its own when the time comes — no reload needed, Zammad pushes it.
+
+set -euo pipefail
+
+MINUTES="${1:-3}"
+PROJECT="${DDEV_PROJECT:-zammad-scheduled-send}"
+RAILS="ddev-${PROJECT}-zammad-railsserver-1"
+
+docker exec -i -u zammad -w /opt/zammad "$RAILS" bundle exec rails r - <<RUBY 2>&1 | grep -E '^(TICKET|SCHEDULED|WATCH|MAILPIT)'
+UserInfo.current_user_id = 1
+
+customer = User.find_by(email: 'maria.hoffmann@example.com') || User.create!(
+  firstname: 'Maria', lastname: 'Hoffmann', email: 'maria.hoffmann@example.com',
+  roles: Role.where(name: 'Customer'),
+)
+
+group = Group.first
+ticket = Ticket.create!(
+  title:    'Rechnung 2026-0815 — Betrag stimmt nicht',
+  group:    group,
+  customer: customer,
+  state:    Ticket::State.find_by(name: 'open'),
+  priority: Ticket::Priority.find_by(name: '2 normal'),
+)
+
+# Inbound mail from the customer, so the ticket looks like a real one.
+Ticket::Article.create!(
+  ticket_id:    ticket.id,
+  type_id:      Ticket::Article::Type.find_by(name: 'email').id,
+  sender_id:    Ticket::Article::Sender.find_by(name: 'Customer').id,
+  from:         "#{customer.fullname} <#{customer.email}>",
+  to:           EmailAddress.first.email,
+  subject:      'Rechnung 2026-0815 — Betrag stimmt nicht',
+  body:         'Guten Tag, auf meiner Rechnung steht ein Betrag, den ich nicht nachvollziehen kann. Können Sie das bitte prüfen?',
+  content_type: 'text/plain',
+  internal:     false,
+)
+
+send_at = ${MINUTES}.minutes.from_now
+scheduled = ScheduledArticle.create!(
+  ticket:       ticket,
+  type_id:      Ticket::Article::Type.find_by(name: 'email').id,
+  sender_id:    Ticket::Article::Sender.find_by(name: 'Agent').id,
+  subject:      'Re: Rechnung 2026-0815',
+  body:         'Guten Tag Frau Hoffmann,<br><br>ich habe die Rechnung geprüft — der Betrag war falsch berechnet. Eine korrigierte Fassung geht Ihnen heute zu.<br><br>Freundliche Grüße',
+  content_type: 'text/html',
+  to:           customer.email,
+  send_at:      send_at,
+)
+
+fqdn = Setting.get('fqdn')
+puts "TICKET    #{ticket.number} — #{ticket.title}"
+puts "SCHEDULED reply id=#{scheduled.id} geht raus um #{send_at.localtime.strftime('%H:%M:%S')} (in ${MINUTES} Min.)"
+puts "WATCH     https://#{fqdn}/#ticket/zoom/#{ticket.id}"
+puts "MAILPIT   https://#{fqdn}:8126"
+RUBY

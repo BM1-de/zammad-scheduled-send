@@ -117,7 +117,7 @@ zammad run rails r "Setting.set('scheduled_send_update_check', false)"
 > three things are in place. There is no error message for this.
 
 - an image with node — the official one has no JavaScript runtime, so the asset
-  build cannot run. `Dockerfile.example` is a working starting point.
+  build cannot run. [`.ddev/Dockerfile.zammad`](.ddev/Dockerfile.zammad) is a working starting point.
 - the package installed in *every* Zammad container, not just one
 - `public/assets` shared between the railsserver and the nginx container
 

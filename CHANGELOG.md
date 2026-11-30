@@ -43,7 +43,7 @@ All notable changes to this project are documented here. The format follows
 - The UI is a CoffeeScript file in Zammad's asset pipeline, like any other
   package, with the boot code registered under the `Plugins` registry.
   Installing on Docker therefore needs an image with node —
-  `Dockerfile.example` shows how.
+  `.ddev/Dockerfile.zammad` shows how.
 - A scheduled reply appears in the ticket as an article of its own, built from
   Zammad's existing markup: `is-internal` plus `.internal-border` gives the
   dashed frame that already marks a note, with "Edit · Cancel" as article
