@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.3.0 – 2026-11-30
+
+- Update check: once a day the package looks for a newer release on GitHub;
+  the admin package page (System → Packages) then shows "Update to x.y.z" next
+  to the installed version, linked to the release. Can be switched off
+- `zammad run rake scheduled_send:update` installs the latest release from
+  GitHub and finalizes it; `ScheduledSend::UpdateCheck.install_latest` installs
+  it without the build, e.g. right before a Zammad update
+- Package metadata names the vendor and links the repository
+
 ## 0.2.0 – 2026-11-30
 
 - New desktop view (`/desktop`): *Send later* as a ticket sidebar tab – schedule

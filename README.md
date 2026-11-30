@@ -71,7 +71,7 @@ Download the `.zpm` from the
 install it, run the post-install step, restart Zammad:
 
 ```
-zammad run rake zammad:package:install /path/to/zammad_scheduled_send-0.2.0.zpm
+zammad run rake zammad:package:install /path/to/zammad_scheduled_send-0.3.0.zpm
 zammad run rake zammad:package:post_install
 systemctl restart zammad
 ```
@@ -86,7 +86,30 @@ processes do not know the new routes, and the package sits there doing nothing �
 
 The package can also be uploaded under *Manage → System → Packages*; the same
 two steps follow on the server. To build the `.zpm` from source instead of
-downloading it: `bin/build-zpm 0.2.0`.
+downloading it: `bin/build-zpm 0.3.0`.
+
+### Updates
+
+Once a day the package asks GitHub for the latest release. If it is newer,
+*Manage → System → Packages* shows *Update to x.y.z* next to the installed
+version, linked to the release. The request carries no data, GitHub sees the
+server's IP address. To install the new release:
+
+```
+zammad run rake scheduled_send:update
+systemctl restart zammad
+```
+
+The task downloads the release, installs it and runs `post_install`; when the
+package is up to date it does nothing. Together with a Zammad update, install
+it first without the build – `zammad run rails r "ScheduledSend::UpdateCheck.install_latest"`
+– and let the Zammad update compile the assets once; an apt
+`DPkg::Pre-Install-Pkgs` hook can run that line whenever a `zammad_*.deb` is
+installed. To switch the daily check off:
+
+```
+zammad run rails r "Setting.set('scheduled_send_update_check', false)"
+```
 
 ### Docker
 
@@ -103,7 +126,7 @@ Why each of them is needed: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#running-
 ## Removal
 
 ```
-zammad run rake zammad:package:uninstall /path/to/zammad_scheduled_send-0.2.0.zpm
+zammad run rake zammad:package:uninstall /path/to/zammad_scheduled_send-0.3.0.zpm
 zammad run rake zammad:package:post_install
 systemctl restart zammad
 ```

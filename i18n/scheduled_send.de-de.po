@@ -56,3 +56,6 @@ msgstr "Morgen 8:00"
 
 msgid "Write an email reply first, then choose here when it should go out."
 msgstr "Schreiben Sie zuerst eine E-Mail-Antwort und wählen Sie dann hier, wann sie rausgehen soll."
+
+msgid "Release notes"
+msgstr "Versionshinweise"

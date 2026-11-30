@@ -1,10 +1,10 @@
 {
   "_comment": "The name must underscore() to the db/addon directory name — Zammad derives the migration path from it, and a space in the name breaks that.",
   "name": "ScheduledSend",
-  "version": "0.2.0",
-  "vendor": "",
+  "version": "0.3.0",
+  "vendor": "BM1 Baumgärtner Marketing GmbH",
   "license": "AGPL-3.0-or-later",
-  "url": "",
+  "url": "https://github.com/BM1-de/zammad-scheduled-send",
   "description": [
     {
       "language": "en",
@@ -18,6 +18,10 @@
   "files": [
     {
       "location": "db/addon/scheduled_send/20260805120000_create_scheduled_articles.rb",
+      "permission": 644
+    },
+    {
+      "location": "db/addon/scheduled_send/20261130170000_scheduled_send_update_check.rb",
       "permission": 644
     },
     {
@@ -54,6 +58,30 @@
     },
     {
       "location": "i18n/scheduled_send.de-de.po",
+      "permission": 644
+    },
+    {
+      "location": "lib/scheduled_send/update_check.rb",
+      "permission": 644
+    },
+    {
+      "location": "app/controllers/scheduled_send_update_controller.rb",
+      "permission": 644
+    },
+    {
+      "location": "app/policies/controllers/scheduled_send_update_controller_policy.rb",
+      "permission": 644
+    },
+    {
+      "location": "app/assets/javascripts/app/lib/app_post/scheduled_send_update_hint.coffee",
+      "permission": 644
+    },
+    {
+      "location": "lib/tasks/scheduled_send/update.rb",
+      "permission": 644
+    },
+    {
+      "location": "lib/tasks/scheduled_send/update.rake",
       "permission": 644
     }
   ]
