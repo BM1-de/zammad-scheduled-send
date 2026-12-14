@@ -62,7 +62,8 @@ so there *Send later* is a tab of its own in the ticket sidebar (clock icon):
 write the email reply, open the tab, pick the time – *In one hour*, *Tomorrow
 8:00* or any date – and click *Schedule*. The reply closes, the tab lists it
 with *Edit* (back into the editor) and *Discard*; the badge shows how many
-replies are waiting.
+replies are waiting. *Edit* removes the schedule there: after editing, *Update*
+sends the reply at once, so schedule it again from the tab.
 
 ## Installation
 
