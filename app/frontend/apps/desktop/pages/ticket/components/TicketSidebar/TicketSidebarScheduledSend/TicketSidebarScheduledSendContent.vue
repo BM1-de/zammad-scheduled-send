@@ -177,7 +177,9 @@ const discard = async (entry: ScheduledArticle) => {
 }
 
 // Taking a reply back: the scheduled copy is dropped and the text goes back
-// into the reply form, like taking a letter out of the postbox.
+// into the reply form, like taking a letter out of the postbox. The desktop
+// view offers packages no hook into the submit, so unlike the classic view the
+// schedule cannot survive the edit; the message says so plainly.
 const takeBack = async (entry: ScheduledArticle) => {
   if (replyOpen.value) return fail(__('Please send or discard the open reply first.'))
 
@@ -196,7 +198,7 @@ const takeBack = async (entry: ScheduledArticle) => {
     props.form?.triggerFormUpdater()
     notify({
       type: NotificationTypes.Success,
-      message: __('Back in the editor — schedule it again when you are done.'),
+      message: __('Schedule removed — Update now sends right away. Pick a time here to schedule it again.'),
     })
     await load()
   } catch (error) {
