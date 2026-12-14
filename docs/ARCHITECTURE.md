@@ -78,6 +78,13 @@ edited text immediately. An empty editor or a switch to a note clears the
 marker and lets the submit through. `PUT` refuses entries that are no longer
 pending.
 
+The *Scheduled* sidebar tab is registered under **`TicketZoomSidebar`**, the
+registry of Zammad's own tabs, and draws its counter with Zammad's
+`generic/sidebar_tabs_item` view. It makes no request of its own: the stream
+rendering triggers `scheduled_send:list` with the entries it fetched, and the
+tab redraws only when they differ, since its own redraw would otherwise trip
+the stream observer into another fetch.
+
 The attribute bar has no registry, so `App.TicketZoomAttributeBar.prototype.render`
 is wrapped at runtime — a wrapper rather than a subclass, so it survives another
 package touching the same class.

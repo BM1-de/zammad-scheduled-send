@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+- Classic view: *Scheduled* tab in the ticket sidebar listing the waiting
+  replies with send time, recipient and subject, with a counter
 - Classic view: *Edit* on a scheduled reply keeps it scheduled. *Update* then
   asks whether to save the changes into the scheduled reply (time adjustable)
   or send it now. Before, *Edit* discarded the schedule and a plain *Update*

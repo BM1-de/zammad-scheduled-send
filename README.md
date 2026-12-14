@@ -29,6 +29,11 @@ the two actions that matter on it.
 
 ![A scheduled reply in the ticket](docs/screenshot.png)
 
+The ticket sidebar has a *Scheduled* tab (clock icon) as well. It lists the
+waiting replies with send time, recipient and subject, and its counter shows how
+many there are, so the time is visible without scrolling to the end of the
+thread.
+
 ## Why
 
 Agents often finish an answer outside business hours, at night or on weekends,
