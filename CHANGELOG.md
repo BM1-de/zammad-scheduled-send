@@ -8,8 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 - Fix: triggers and agent notifications for a scheduled reply now run when it
   is sent. Before, they waited until another background job committed a
-  transaction in the same worker, and the authoring agent was notified about
-  their own reply
+  transaction in the same worker
 
 ## 0.3.0 – 2026-11-30
 
