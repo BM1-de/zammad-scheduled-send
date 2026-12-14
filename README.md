@@ -48,9 +48,11 @@ it.
 
 ## Requirements
 
-- Zammad 7.0 or later — tested on 7.0.2 (Debian package) and 7.1.2 (Docker)
-- The classic desktop interface. The new Vue desktop view under `/desktop` is
-  not supported — see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- Zammad 7.0 or later — tested on 7.0.2 and 7.3.1 (Debian package) and 7.1.2
+  (Docker)
+- The classic interface gets the full feature set. The Vue desktop view under
+  `/desktop` has a sidebar tab instead, see below and
+  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 The frontend is a CoffeeScript file in Zammad's asset pipeline, like any other
 package, so it is compiled during installation.
