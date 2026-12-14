@@ -20,7 +20,12 @@ class ScheduledArticleSendJob < ApplicationJob
       return
     end
 
-    record.deliver!
+    # Without Transaction.execute the trigger and notification events stay in
+    # this worker thread's buffer until some later job commits a transaction.
+    # Running as the author records the ticket changes as theirs, not the system's.
+    UserInfo.with_user_id(record.created_by_id) do
+      Transaction.execute { record.deliver! }
+    end
   end
 
   private

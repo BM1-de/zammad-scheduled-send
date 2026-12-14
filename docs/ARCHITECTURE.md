@@ -37,6 +37,15 @@ Once due, the job creates a normal `Ticket::Article`. Zammad's own
 `TicketArticleCommunicateEmailJob` performs the actual SMTP delivery. The
 package does not touch mail sending at all.
 
+The article is created inside `Transaction.execute` and as the scheduling
+agent (`UserInfo.with_user_id`). A background job has no request that commits
+Zammad's transaction for it: without the block, triggers and notifications for
+the new article wait in the worker thread's event buffer until an unrelated job
+happens to commit one, which can be hours later. Running as the author records
+the resulting ticket changes as theirs. The author still gets Zammad's update
+notification: Zammad only skips notifying the person who made a change when it
+comes in through the web interface, which reads well as a delivery receipt.
+
 ### Cases that must not be forgotten
 
 - Ticket was merged or deleted between scheduling and sending
