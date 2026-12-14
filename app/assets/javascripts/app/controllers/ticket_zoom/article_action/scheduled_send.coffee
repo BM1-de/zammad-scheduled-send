@@ -585,24 +585,21 @@ class SidebarScheduledSend extends App.Controller
     for entry in @pending
       do (entry) =>
         editing = String(entry.id) is @editId
+        esc     = App.Utils.htmlEscape
+        when_   = formatWhen(entry.send_at) + (if editing then " · #{T('being edited')}" else '')
+        # Plain lines, the markup of Zammad's own i-doit tab. A div per field
+        # rendered as an empty box instead of the recipient.
+        lines = ["#{esc(T('To'))}: #{esc(entry.to or '')}"]
+        lines.push(esc(entry.subject)) if entry.subject
         $row = $(
           """<div class="sidebar-block">
-               <label>#{App.Utils.htmlEscape(T('Send at'))}</label>
-               <div><strong class="js-when"></strong></div>
-               <div class="u-textTruncate js-to"></div>
-               <div class="u-textTruncate js-subject"></div>
-               <div>
-                 <a href="#" class="js-edit">#{App.Utils.htmlEscape(T('Edit'))}</a> ·
-                 <a href="#" class="js-drop">#{App.Utils.htmlEscape(T('Discard'))}</a>
-               </div>
+               <label>#{esc(T('Send at'))}</label>
+               <strong>#{esc(when_)}</strong><br>
+               #{lines.join('<br>')}<br>
+               <a href="#" class="js-edit">#{esc(T('Edit'))}</a> ·
+               <a href="#" class="js-drop">#{esc(T('Discard'))}</a>
              </div>"""
         )
-        $row.find('.js-when').text(formatWhen(entry.send_at) + (if editing then " · #{T('being edited')}" else ''))
-        $row.find('.js-to').text("#{T('To')}: #{entry.to or ''}")
-        if entry.subject
-          $row.find('.js-subject').text(entry.subject)
-        else
-          $row.find('.js-subject').remove()
 
         $row.find('.js-edit').on('click', (event) =>
           event.preventDefault()
