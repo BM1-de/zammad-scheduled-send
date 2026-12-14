@@ -20,7 +20,12 @@ class ScheduledArticleSendJob < ApplicationJob
       return
     end
 
-    record.deliver!
+    # Without Transaction.execute the trigger and notification events stay in
+    # this worker thread's buffer until some later job commits a transaction.
+    # Running as the author keeps Zammad from notifying them about their own reply.
+    UserInfo.with_user_id(record.created_by_id) do
+      Transaction.execute { record.deliver! }
+    end
   end
 
   private
