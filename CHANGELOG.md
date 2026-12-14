@@ -6,10 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
-- Fix: triggers and agent notifications for a scheduled reply now run when it
-  is sent. Before, they waited until another background job committed a
-  transaction in the same worker, and the authoring agent was notified about
-  their own reply
+- Classic view: *Scheduled* tab in the ticket sidebar listing the waiting
+  replies with send time, recipient and subject, with a counter
+- Classic view: *Edit* on a scheduled reply keeps it scheduled. *Update* then
+  asks whether to save the changes into the scheduled reply (time adjustable)
+  or send it now. Before, *Edit* discarded the schedule and a plain *Update*
+  sent the reply immediately
+- Desktop view: the notification after *Edit* says that the schedule is gone
+  and *Update* sends at once
+- Editing a scheduled reply that is no longer pending is refused
 
 ## 0.3.0 – 2026-11-30
 

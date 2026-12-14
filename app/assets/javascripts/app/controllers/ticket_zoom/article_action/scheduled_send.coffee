@@ -35,6 +35,8 @@ STRINGS =
     'Scheduled reply updated.': 'Geplante Antwort aktualisiert.'
     'Scheduled reply is being sent.': 'Geplante Antwort wird gesendet.'
     'being edited': 'wird bearbeitet'
+    'Scheduled': 'Geplant'
+    'No reply scheduled.': 'Keine Antwort geplant.'
     'The scheduled reply is no longer pending. Click Update again to send your text as a new reply.': 'Die geplante Antwort ist nicht mehr offen. Erneut auf Aktualisieren klicken, um den Text als neue Antwort zu senden.'
 
 T = (string) ->
@@ -262,6 +264,9 @@ renderScheduled = (ticket, $scope) ->
         clearEditing(ticket.id)
         edit = null
       editId = if edit then String(edit.id) else ''
+
+      # The sidebar tab lists the same entries; one request serves both.
+      App.Event.trigger('scheduled_send:list', { ticket_id: ticket.id, pending: pending, edit_id: editId })
 
       shown  = $scope.find('.js-scheduledSendArticle').map(-> String($(@).data('key'))).get().sort().join(',')
       wanted = pending.map((e) -> "#{e.id}#{if String(e.id) is editId then '-edit' else ''}").sort().join(',')
@@ -521,6 +526,101 @@ class ScheduledSend
     false
 
 App.Config.set('900-ScheduledSend', ScheduledSend, 'TicketZoomArticleAction')
+
+# Sidebar tab listing the pending replies with their send time, so the time is
+# visible without scrolling to the end of the article stream. Registered like
+# Zammad's own tabs; the counter shows how many replies are waiting.
+class SidebarScheduledSend extends App.Controller
+  constructor: ->
+    super
+    @pending = []
+    @editId  = ''
+    @controllerBind('scheduled_send:list', (data) =>
+      return if String(data.ticket_id) isnt String(@ticket.id)
+      signature = (data.pending or []).map((e) -> "#{e.id}@#{e.send_at}").join(',') + "|#{data.edit_id}"
+      # Our own render changes the DOM, which makes the stream observer fetch
+      # the list again: only redraw when the entries really changed.
+      return if signature is @signature
+      @signature = signature
+      @pending   = data.pending or []
+      @editId    = data.edit_id or ''
+      @badgeRenderLocal()
+      @renderList()
+    )
+
+  sidebarItem: =>
+    return if @ticket.currentView() isnt 'agent'
+    @item = {
+      name:            'scheduled-send'
+      badgeCallback:   @badgeRender
+      sidebarHead:     T('Scheduled')
+      sidebarCallback: @show
+      sidebarActions:  []
+    }
+
+  badgeRender: (el) =>
+    @badgeEl = el
+    @badgeRenderLocal()
+
+  badgeRenderLocal: =>
+    return if !@badgeEl
+    @badgeEl.html(App.view('generic/sidebar_tabs_item')(
+      name:            'scheduled-send'
+      icon:            'clock'
+      counterPossible: true
+      counter:         @pending.length
+    ))
+
+  show: (el) =>
+    @listEl = el
+    @renderList()
+
+  renderList: =>
+    return if !@listEl
+    if !@pending.length
+      @listEl.html("<div>#{App.Utils.htmlEscape(T('No reply scheduled.'))}</div>")
+      return
+
+    $list = $('<div></div>')
+    for entry in @pending
+      do (entry) =>
+        editing = String(entry.id) is @editId
+        $row = $(
+          """<div class="sidebar-block">
+               <label>#{App.Utils.htmlEscape(T('Send at'))}</label>
+               <div><strong class="js-when"></strong></div>
+               <div class="u-textTruncate js-to"></div>
+               <div class="u-textTruncate js-subject"></div>
+               <div>
+                 <a href="#" class="js-edit">#{App.Utils.htmlEscape(T('Edit'))}</a> ·
+                 <a href="#" class="js-drop">#{App.Utils.htmlEscape(T('Discard'))}</a>
+               </div>
+             </div>"""
+        )
+        $row.find('.js-when').text(formatWhen(entry.send_at) + (if editing then " · #{T('being edited')}" else ''))
+        $row.find('.js-to').text("#{T('To')}: #{entry.to or ''}")
+        if entry.subject
+          $row.find('.js-subject').text(entry.subject)
+        else
+          $row.find('.js-subject').remove()
+
+        $row.find('.js-edit').on('click', (event) =>
+          event.preventDefault()
+          takeBack(@ticket, $('.content.active'), entry)
+        )
+        $row.find('.js-drop').on('click', (event) =>
+          event.preventDefault()
+          cancelEntry(entry.id, =>
+            notify('success', 'Scheduled reply discarded.')
+            $scope = $('.content.active')
+            renderScheduled(@ticket, $scope) if $scope.length
+          )
+        )
+        $list.append($row)
+
+    @listEl.html($list)
+
+App.Config.set('850-ScheduledSend', SidebarScheduledSend, 'TicketZoomSidebar')
 
 # Wrapping render() only covers bars drawn from now on, and this file is
 # evaluated before lib/, where App.Event lives — so the boot code runs as a
