@@ -137,3 +137,26 @@ waiting.
 ## License
 
 AGPL-3.0-or-later, matching Zammad itself. See [LICENSE](LICENSE).
+
+<!-- bm1-verweise:start -->
+
+## More from BM1
+
+| Project | Purpose |
+| ------- | ------- |
+| [Zammad ↔ Odoo](https://github.com/BM1-de/zammad-odoo) | Link tickets to Odoo contacts, projects, tasks and sales orders |
+| [Zammad Single Tab](https://github.com/BM1-de/zammad-single-tab) | Open ticket links in an existing Zammad tab |
+| [Zammad MCP server](https://github.com/BM1-de/zammad-mcp) | Manage ticket replies, shared drafts and scheduled messages with AI assistants |
+
+## About BM1
+
+<a href="https://bm1.de"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/bm1/logo-bm1-negativ.svg"><img src="docs/bm1/logo-bm1.svg" alt="BM1" width="180"></picture></a>
+
+Built and maintained by [BM1](https://bm1.de), Baumgärtner Marketing GmbH from
+Bayreuth, Germany. Our agency specializes in [websites](https://bm1.de/websites/),
+[web development](https://bm1.de/webentwicklung/), [SEO](https://bm1.de/seo/)
+and [custom digital solutions](https://bm1.de/digitale-spezial-themen/).
+We use Zammad every day and build the features we miss. If you need help with
+Zammad, a website or a custom integration, [talk to us](https://bm1.de/kontakt/).
+
+<!-- bm1-verweise:end -->
