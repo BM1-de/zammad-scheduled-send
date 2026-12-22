@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- Fix: triggers and agent notifications for a scheduled reply now run when it
+  is sent. Before, they waited until another background job committed a
+  transaction in the same worker
+
 ## 0.3.0 – 2026-11-30
 
 - Update check: once a day the package looks for a newer release on GitHub;
