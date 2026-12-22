@@ -56,7 +56,8 @@ sits where Zammad's own ten article actions sit and is picked up by the
 Three Zammad mechanisms carry it, none of which patch a core file:
 
 - **`TicketZoomArticleAction`** — the registry the built-in article actions use.
-  Here it only remembers the open editor per ticket. `action()` must return the
+  Here it remembers the open editor per ticket and hooks `validation()`, which
+  `ArticleNew.validate()` calls on every *Update*. `action()` must return the
   list it was handed; returning anything else discards every action registered
   before it.
 - **`Plugins`** — `App.Plugin` instantiates everything registered there once the
@@ -65,6 +66,17 @@ Three Zammad mechanisms carry it, none of which patch a core file:
 - **`ui::ticket::setArticleType`** — the event the shared draft modal and the
   reply actions use to load content back into the editor, including type,
   recipient and subject.
+
+*Edit* on a scheduled reply loads it into the editor and leaves the entry
+pending. A marker in `localStorage` (ticket id to entry id) records that the
+editor holds it; it survives a reload, as the editor content does through the
+taskbar. While the marker is set, `validation()` returns false on *Update* and
+opens a dialog instead: *Save* writes the editor content and the chosen time
+into the entry (`PUT`), *Send now* does the same with `send_at` set to now, so
+the model enqueues the delivery job at once. Without this, *Update* sent the
+edited text immediately. An empty editor or a switch to a note clears the
+marker and lets the submit through. `PUT` refuses entries that are no longer
+pending.
 
 The attribute bar has no registry, so `App.TicketZoomAttributeBar.prototype.render`
 is wrapped at runtime — a wrapper rather than a subclass, so it survives another
@@ -83,7 +95,9 @@ the ticket form. `plugins/scheduled-send.ts` registers a sidebar that
 - closes the reply the way *discard* does: reset the `article` group and run
   the form updater, which then reports `newArticlePresent: false`,
 - takes a reply back by writing its values into the `article` group; the form
-  updater opens the reply panel again.
+  updater opens the reply panel again. The desktop view has no hook into the
+  *Update* submit, so here the entry is discarded on *Edit* and the
+  notification says that *Update* now sends at once.
 
 The endpoint accepts `type` and `sender` by name, since the desktop view does
 not know their ids. Strings come from `i18n/scheduled_send.de-de.po`, which

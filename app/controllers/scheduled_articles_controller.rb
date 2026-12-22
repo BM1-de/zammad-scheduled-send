@@ -19,6 +19,12 @@ class ScheduledArticlesController < ApplicationController
   # PUT /api/v1/scheduled_articles/:id
   def update
     record = accessible_scope.find(params[:id])
+    # An edit that arrives after delivery would otherwise report success for
+    # text the customer never gets.
+    if !record.pending?
+      raise Exceptions::UnprocessableContent, __('This reply is not pending any more.')
+    end
+
     record.update!(scheduled_article_params.slice(:send_at, :body, :subject, :to, :cc))
 
     render json: record

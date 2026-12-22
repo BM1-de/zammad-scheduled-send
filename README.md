@@ -48,9 +48,11 @@ it.
 
 ## Requirements
 
-- Zammad 7.0 or later — tested on 7.0.2 (Debian package) and 7.1.2 (Docker)
-- The classic desktop interface. The new Vue desktop view under `/desktop` is
-  not supported — see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- Zammad 7.0 or later — tested on 7.0.2 and 7.3.1 (Debian package) and 7.1.2
+  (Docker)
+- The classic interface gets the full feature set. The Vue desktop view under
+  `/desktop` has a sidebar tab instead, see below and
+  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 The frontend is a CoffeeScript file in Zammad's asset pipeline, like any other
 package, so it is compiled during installation.
@@ -62,7 +64,8 @@ so there *Send later* is a tab of its own in the ticket sidebar (clock icon):
 write the email reply, open the tab, pick the time – *In one hour*, *Tomorrow
 8:00* or any date – and click *Schedule*. The reply closes, the tab lists it
 with *Edit* (back into the editor) and *Discard*; the badge shows how many
-replies are waiting.
+replies are waiting. *Edit* removes the schedule there: after editing, *Update*
+sends the reply at once, so schedule it again from the tab.
 
 ## Installation
 
