@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+- Security: the HTML of a scheduled reply is sanitized when it is saved
 - Security: scheduled replies are accessible to agents of the ticket only.
   Before, customers with a login could read, change, discard and create them on
   their own tickets through the API
