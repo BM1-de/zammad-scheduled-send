@@ -4,6 +4,12 @@
 # would already show up in the ticket, count towards SLA and fire triggers long
 # before the customer sees anything.
 class ScheduledArticle < ApplicationModel
+  include ChecksHtmlSanitized
+
+  # The pending reply is shown in the ticket as HTML, so it is filtered like any
+  # other article, not only once it is sent.
+  sanitized_html :body
+
   STATES = %w[pending sent canceled failed].freeze
 
   belongs_to :ticket
