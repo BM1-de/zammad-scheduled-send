@@ -20,7 +20,39 @@ class ScheduledArticle < ApplicationModel
     type_id == Ticket::Article::Type.lookup(name: 'email')&.id
   end
 
+  before_save :embed_images, if: :body_changed?
   after_commit :enqueue_delivery, on: %i[create update]
+
+  # Files the agent attached, without images placed inside the text.
+  def attached_files
+    attachments.reject(&:inline?)
+  end
+
+  # Replaces the attached files with those uploaded in the editor. filenames is
+  # what the agent sees there: the cache may still hold files of an earlier
+  # reply, and a visible file missing from it must not get lost silently.
+  def attach_uploads!(form_id, filenames)
+    cached  = UploadCache.new(form_id).attachments.reject(&:inline?).group_by(&:filename)
+    uploads = filenames.tally.flat_map do |filename, count|
+      found = cached.fetch(filename, []).last(count)
+      if found.size < count
+        raise Exceptions::UnprocessableContent, __('An attachment is missing on the server, so nothing was saved. Please add it again.')
+      end
+
+      found
+    end
+
+    previous = attached_files
+    uploads.each { |upload| copy_file(upload, self.class.name, id) }
+    previous.each { |file| Store.remove_item(file.id) }
+  end
+
+  # Puts copies of the attached files into the editor's upload cache. Whatever
+  # was in there belonged to the text the scheduled reply replaces.
+  def copy_files_to_uploads(form_id)
+    UploadCache.new(form_id).destroy
+    attached_files.map { |file| copy_file(file, 'UploadCache', form_id) }
+  end
 
   def pending?
     state == 'pending'
@@ -38,16 +70,19 @@ class ScheduledArticle < ApplicationModel
   def deliver!
     return false if !pending?
 
+    article_body, files = body_and_files_for_article
+
     created = Ticket::Article.create!(
       ticket_id:    ticket_id,
       type_id:      type_id,
       sender_id:    sender_id,
       subject:      subject,
-      body:         body,
+      body:         article_body,
       content_type: content_type,
       to:           to,
       cc:           cc,
       internal:     false,
+      attachments:  files,
       # keep the authoring agent as the article's author, not the job runner
       created_by_id: created_by_id,
       updated_by_id: created_by_id,
@@ -61,6 +96,41 @@ class ScheduledArticle < ApplicationModel
   end
 
   private
+
+  # An image pasted into the text points at the editor's upload cache, which is
+  # gone by the time the reply is sent. So the text carries the image itself.
+  def embed_images
+    return if body.blank? || content_type.exclude?('text/html')
+
+    html, images = HtmlSanitizer.replace_inline_images(body, ticket_id)
+    return if images.blank?
+
+    images.each do |image|
+      type = image[:preferences]['Mime-Type'].presence || image[:preferences]['Content-Type'].to_s.split(';').first
+      cid  = image[:preferences]['Content-ID'].delete('<>')
+      html = html.gsub("cid:#{cid}") { "data:#{type};base64,#{Base64.strict_encode64(image[:data])}" }
+    end
+    self.body = html
+  end
+
+  def copy_file(file, object, o_id)
+    Store.create!(
+      object:      object,
+      o_id:        o_id,
+      data:        file.content,
+      filename:    file.filename,
+      preferences: file.preferences,
+    )
+  end
+
+  # Images inside the text become inline attachments, exactly as Zammad does
+  # when a reply is sent right away.
+  def body_and_files_for_article
+    return [body, attached_files] if body.blank? || content_type.exclude?('text/html')
+
+    article_body, inline_images = HtmlSanitizer.replace_inline_images(body, ticket_id)
+    [article_body, attached_files + inline_images.map { |image| image.slice(:data, :filename, :preferences) }]
+  end
 
   # Switching the article type to email does not fill Zammad's To field — only
   # the reply action does. Without this the job would happily create an article

@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+- Attachments are scheduled along with the reply, listed with it, loaded back
+  into the editor on *Edit* and sent. Before, they were dropped without a
+  warning and the reply went out without them
+- Files no longer stay in the editor's upload cache after scheduling, from
+  where they went out unseen with the next reply
+- Images inside the text are sent as inline attachments
 - Classic view: *Scheduled* tab in the ticket sidebar listing the waiting
   replies with send time, recipient and subject, with a counter
 - Classic view: *Edit* on a scheduled reply keeps it scheduled. *Update* then

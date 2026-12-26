@@ -12,6 +12,9 @@ msgstr "Planung aufgehoben — Aktualisieren sendet jetzt sofort. Zum erneuten P
 msgid "This reply is not pending any more."
 msgstr "Diese Antwort ist nicht mehr geplant."
 
+msgid "An attachment is missing on the server, so nothing was saved. Please add it again."
+msgstr "Ein Anhang fehlt auf dem Server, deshalb wurde nichts gespeichert. Bitte erneut hinzufügen."
+
 msgid "In one hour"
 msgstr "In einer Stunde"
 
