@@ -478,6 +478,7 @@ openDialog = (ticket) ->
 injectMenuEntry = ($el, ticket) ->
   return if !ticket
   return if ticket.editable and !ticket.editable()
+  return if ticket.currentView() isnt 'agent'
 
   $menu  = $el.find('.js-submitDropdown .dropdown-menu')
   $entry = $("""<li class="js-scheduledSendMenu" role="menuitem">#{T('Send later…')}</li>""")

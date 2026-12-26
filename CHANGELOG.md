@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+- Security: scheduled replies are accessible to agents of the ticket only.
+  Before, customers with a login could read, change, discard and create them on
+  their own tickets through the API
 - Attachments are scheduled along with the reply, listed with it, loaded back
   into the editor on *Edit* and sent. Before, they were dropped without a
   warning and the reply went out without them
