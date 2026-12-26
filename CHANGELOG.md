@@ -25,6 +25,9 @@ All notable changes to this project are documented here. The format follows
 - Desktop view: the notification after *Edit* says that the schedule is gone
   and *Update* sends at once
 - Editing a scheduled reply that is no longer pending is refused
+- Fix: triggers and agent notifications for a scheduled reply now run when it
+  is sent. Before, they waited until another background job committed a
+  transaction in the same worker
 
 ## 0.3.0 – 2026-11-30
 
