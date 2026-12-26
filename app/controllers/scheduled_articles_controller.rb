@@ -3,7 +3,12 @@ class ScheduledArticlesController < ApplicationController
 
   # GET /api/v1/scheduled_articles?ticket_id=42
   def index
-    render json: accessible_scope.where(ticket_id: params[:ticket_id]).reorder(send_at: :asc).map { |record| as_result(record) }
+    ticket = Ticket.find(params[:ticket_id])
+    # An empty list rather than an error: the classic view asks on every ticket,
+    # also when a customer has it open.
+    return render json: [] if !authorized?(ticket, :agent_read_access?)
+
+    render json: ScheduledArticle.where(ticket_id: ticket.id).reorder(send_at: :asc).map { |record| as_result(record) }
   end
 
   # POST /api/v1/scheduled_articles
@@ -23,7 +28,7 @@ class ScheduledArticlesController < ApplicationController
 
   # PUT /api/v1/scheduled_articles/:id
   def update
-    record = accessible_scope.find(params[:id])
+    record = editable_record
     # An edit that arrives after delivery would otherwise report success for
     # text the customer never gets.
     if !record.pending?
@@ -42,7 +47,7 @@ class ScheduledArticlesController < ApplicationController
 
   # DELETE /api/v1/scheduled_articles/:id
   def destroy
-    record = accessible_scope.find(params[:id])
+    record = editable_record
     record.cancel!
 
     render json: as_result(record)
@@ -51,8 +56,7 @@ class ScheduledArticlesController < ApplicationController
   # POST /api/v1/scheduled_articles/:id/import_attachments
   # Editing: the attached files go back into the editor along with the text.
   def import_attachments
-    record = accessible_scope.find(params[:id])
-    authorize!(record, :update?)
+    record = editable_record
     if !record.pending?
       raise Exceptions::UnprocessableContent, __('This reply is not pending any more.')
     end
@@ -92,12 +96,14 @@ class ScheduledArticlesController < ApplicationController
     UploadCache.new(params[:form_id]).destroy
   end
 
-  def accessible_scope
-    ScheduledArticle.where(ticket_id: TicketPolicy::ReadScope.new(current_user).resolve.select(:id))
+  # Agents only. Customers may read and update their own tickets, but a reply
+  # that has not been sent yet is none of their business.
+  def editable_record
+    ScheduledArticle.find(params[:id]).tap { |record| authorize!(record, :update?) }
   end
 
   def authorize_ticket_access!(ticket_id)
-    authorize!(Ticket.find(ticket_id), :update?)
+    authorize!(Ticket.find(ticket_id), :agent_update_access?)
   end
 
   # Sending a reply consumes the shared draft it was written in — Zammad does
