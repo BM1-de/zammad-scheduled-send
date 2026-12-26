@@ -6,6 +6,15 @@ msgstr ""
 msgid "Back in the editor — schedule it again when you are done."
 msgstr "Zurück im Editor — nach dem Bearbeiten erneut planen."
 
+msgid "Schedule removed — Update now sends right away. Pick a time here to schedule it again."
+msgstr "Planung aufgehoben — Aktualisieren sendet jetzt sofort. Zum erneuten Planen hier einen Zeitpunkt wählen."
+
+msgid "This reply is not pending any more."
+msgstr "Diese Antwort ist nicht mehr geplant."
+
+msgid "An attachment is missing on the server, so nothing was saved. Please add it again."
+msgstr "Ein Anhang fehlt auf dem Server, deshalb wurde nichts gespeichert. Bitte erneut hinzufügen."
+
 msgid "In one hour"
 msgstr "In einer Stunde"
 

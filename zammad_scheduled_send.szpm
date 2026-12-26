@@ -37,6 +37,10 @@
       "permission": 644
     },
     {
+      "location": "app/policies/scheduled_article_policy.rb",
+      "permission": 644
+    },
+    {
       "location": "config/routes/scheduled_article.rb",
       "permission": 644
     },

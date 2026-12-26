@@ -4,6 +4,31 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- Security: the HTML of a scheduled reply is sanitized when it is saved
+- Security: scheduled replies are accessible to agents of the ticket only.
+  Before, customers with a login could read, change, discard and create them on
+  their own tickets through the API
+- Attachments are scheduled along with the reply, listed with it, loaded back
+  into the editor on *Edit* and sent. Before, they were dropped without a
+  warning and the reply went out without them
+- Files no longer stay in the editor's upload cache after scheduling, from
+  where they went out unseen with the next reply
+- Images inside the text are sent as inline attachments
+- Classic view: *Scheduled* tab in the ticket sidebar listing the waiting
+  replies with send time, recipient and subject, with a counter
+- Classic view: *Edit* on a scheduled reply keeps it scheduled. *Update* then
+  asks whether to save the changes into the scheduled reply (time adjustable)
+  or send it now. Before, *Edit* discarded the schedule and a plain *Update*
+  sent the reply immediately
+- Desktop view: the notification after *Edit* says that the schedule is gone
+  and *Update* sends at once
+- Editing a scheduled reply that is no longer pending is refused
+- Fix: triggers and agent notifications for a scheduled reply now run when it
+  is sent. Before, they waited until another background job committed a
+  transaction in the same worker
+
 ## 0.3.0 – 2026-11-30
 
 - Update check: once a day the package looks for a newer release on GitHub;

@@ -5,6 +5,7 @@ import { NotificationTypes, useNotifications } from '#shared/components/CommonNo
 import type { FormRef, FormValues } from '#shared/components/Form/types.ts'
 import { getCSRFToken } from '#shared/server/apollo/utils/csrfToken.ts'
 import type { ObjectLike } from '#shared/types/utils.ts'
+import { convertToGraphQLId } from '#shared/graphql/utils.ts'
 
 import CommonButton from '#desktop/components/CommonButton/CommonButton.vue'
 import CommonLoader from '#desktop/components/CommonLoader/CommonLoader.vue'
@@ -19,6 +20,13 @@ interface Props {
   isTicketEditable: boolean
 }
 
+interface ScheduledFile {
+  id: number
+  filename: string
+  size: number | string
+  contentType?: string
+}
+
 interface ScheduledArticle {
   id: number
   state: string
@@ -27,6 +35,7 @@ interface ScheduledArticle {
   cc?: string
   subject?: string
   body?: string
+  attachments?: ScheduledFile[]
 }
 
 const props = defineProps<Props>()
@@ -154,6 +163,8 @@ const schedule = async () => {
       to: to.join(', '),
       cc: list(values.cc).join(', '),
       send_at: when.toISOString(),
+      form_id: props.form?.formId,
+      attachment_names: ((values.attachments as { name: string }[]) || []).map((file) => file.name),
     })
     notify({ type: NotificationTypes.Success, message: __('Reply scheduled.') })
     closeReply()
@@ -177,11 +188,19 @@ const discard = async (entry: ScheduledArticle) => {
 }
 
 // Taking a reply back: the scheduled copy is dropped and the text goes back
-// into the reply form, like taking a letter out of the postbox.
+// into the reply form, like taking a letter out of the postbox. The desktop
+// view offers packages no hook into the submit, so unlike the classic view the
+// schedule cannot survive the edit; the message says so plainly.
 const takeBack = async (entry: ScheduledArticle) => {
   if (replyOpen.value) return fail(__('Please send or discard the open reply first.'))
 
   try {
+    // Files first: if they cannot be loaded, the reply stays scheduled.
+    const { attachments } = await request<{ attachments: ScheduledFile[] }>(
+      'POST',
+      `${API}/${entry.id}/import_attachments`,
+      { form_id: props.form?.formId },
+    )
     await request('DELETE', `${API}/${entry.id}`)
     const node = props.form?.findNodeByName('article')
     node?.input({
@@ -192,11 +211,17 @@ const takeBack = async (entry: ScheduledArticle) => {
       cc: list(entry.cc),
       subject: entry.subject || '',
       body: entry.body || '',
+      attachments: attachments.map((file) => ({
+        id: convertToGraphQLId('Store', file.id),
+        name: file.filename,
+        size: Number(file.size),
+        type: file.contentType,
+      })),
     })
     props.form?.triggerFormUpdater()
     notify({
       type: NotificationTypes.Success,
-      message: __('Back in the editor — schedule it again when you are done.'),
+      message: __('Schedule removed — Update now sends right away. Pick a time here to schedule it again.'),
     })
     await load()
   } catch (error) {
@@ -257,6 +282,15 @@ const inputClass =
             <CommonLabel class="block">{{ $t('Scheduled for') }} {{ formatWhen(entry.send_at) }}</CommonLabel>
             <CommonLabel size="small" class="block text-muted!">{{ entry.to }}</CommonLabel>
             <CommonLabel v-if="entry.subject" size="small" class="block">{{ entry.subject }}</CommonLabel>
+            <CommonLabel
+              v-for="file in entry.attachments"
+              :key="file.id"
+              size="small"
+              class="block"
+              prefix-icon="paperclip"
+            >
+              {{ file.filename }}
+            </CommonLabel>
             <div v-if="isTicketEditable" class="flex gap-2">
               <CommonButton size="small" variant="secondary" prefix-icon="pencil" @click="takeBack(entry)">
                 {{ $t('Edit') }}
