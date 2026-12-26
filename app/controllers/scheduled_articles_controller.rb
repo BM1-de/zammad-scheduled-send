@@ -3,7 +3,12 @@ class ScheduledArticlesController < ApplicationController
 
   # GET /api/v1/scheduled_articles?ticket_id=42
   def index
-    render json: accessible_scope.where(ticket_id: params[:ticket_id]).reorder(send_at: :asc)
+    ticket = Ticket.find(params[:ticket_id])
+    # An empty list rather than an error: the classic view asks on every ticket,
+    # also when a customer has it open.
+    return render json: [] if !authorized?(ticket, :agent_read_access?)
+
+    render json: ScheduledArticle.where(ticket_id: ticket.id).reorder(send_at: :asc)
   end
 
   # POST /api/v1/scheduled_articles
@@ -18,7 +23,7 @@ class ScheduledArticlesController < ApplicationController
 
   # PUT /api/v1/scheduled_articles/:id
   def update
-    record = accessible_scope.find(params[:id])
+    record = editable_record
     record.update!(scheduled_article_params.slice(:send_at, :body, :subject, :to, :cc))
 
     render json: record
@@ -26,7 +31,7 @@ class ScheduledArticlesController < ApplicationController
 
   # DELETE /api/v1/scheduled_articles/:id
   def destroy
-    record = accessible_scope.find(params[:id])
+    record = editable_record
     record.cancel!
 
     render json: record
@@ -34,12 +39,14 @@ class ScheduledArticlesController < ApplicationController
 
   private
 
-  def accessible_scope
-    ScheduledArticle.where(ticket_id: TicketPolicy::ReadScope.new(current_user).resolve.select(:id))
+  # Agents only. Customers may read and update their own tickets, but a reply
+  # that has not been sent yet is none of their business.
+  def editable_record
+    ScheduledArticle.find(params[:id]).tap { |record| authorize_ticket_access!(record.ticket_id) }
   end
 
   def authorize_ticket_access!(ticket_id)
-    authorize!(Ticket.find(ticket_id), :update?)
+    authorize!(Ticket.find(ticket_id), :agent_update_access?)
   end
 
   # Sending a reply consumes the shared draft it was written in — Zammad does
