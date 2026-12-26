@@ -37,6 +37,9 @@ STRINGS =
     'being edited': 'wird bearbeitet'
     'Scheduled': 'Geplant'
     'No reply scheduled.': 'Keine Antwort geplant.'
+    'Attachments': 'Anhänge'
+    'An attachment is missing on the server, so nothing was saved. Please add it again.': 'Ein Anhang fehlt auf dem Server, deshalb wurde nichts gespeichert. Bitte erneut hinzufügen.'
+    'The scheduled reply could not be loaded into the editor.': 'Die geplante Antwort konnte nicht in den Editor geladen werden.'
     'The scheduled reply is no longer pending. Click Update again to send your text as a new reply.': 'Die geplante Antwort ist nicht mehr offen. Erneut auf Aktualisieren klicken, um den Text als neue Antwort zu senden.'
 
 T = (string) ->
@@ -88,6 +91,19 @@ injectStyle = ->
 # The registry hook is the supported way to reach that editor, so it is used
 # purely to remember the instance per ticket.
 editors = {}
+
+# The files the agent sees in the editor. Images inside the text travel with the
+# body and are not listed there.
+attachmentNames = (ui) ->
+  (ui?.attachments or [])
+    .filter((file) -> file.preferences?['Content-Disposition'] isnt 'inline')
+    .map((file) -> file.filename)
+
+attachmentLinks = (entry) ->
+  esc = App.Utils.htmlEscape
+  (entry.attachments or []).map((file) ->
+    "<a href=\"#{App.Config.get('api_path')}/attachments/#{file.id}?disposition=attachment\" target=\"_blank\" rel=\"noopener\">#{esc(file.filename)}</a> (#{esc(App.Utils.humanFileSize(file.size))})"
+  ).join('<br>')
 
 cancelEntry = (id, done) ->
   App.Ajax.request(
@@ -147,7 +163,25 @@ clearEditingEntry = (id) ->
 # ScheduledSend.validation. Dropping the entry here made a plain Update send
 # the reply immediately.
 takeBack = (ticket, $scope, entry) ->
+  ui = editors[ticket.id]?.ui
+  return notify('error', 'The scheduled reply could not be loaded into the editor.') if !ui
+
+  # Files first: with the text already in the editor, a quick Update would save
+  # the reply without them.
+  App.Ajax.request(
+    type:        'POST'
+    url:         "#{API}/#{entry.id}/import_attachments"
+    data:        JSON.stringify(form_id: ui.form_id)
+    processData: true
+    success:     (data) -> loadIntoEditor(ticket, $scope, entry, ui, data.attachments)
+    error:       -> notify('error', 'The scheduled reply could not be loaded into the editor.')
+  )
+
+loadIntoEditor = (ticket, $scope, entry, ui, attachments) ->
   setEditing(ticket.id, entry)
+  # The scheduled reply replaces the editor content, files included.
+  ui.attachments = []
+  ui.attachmentsHolder.empty()
   # Zammad's own way of loading content back into the editor, the event its
   # shared draft modal and reply actions use. Setting only the body would
   # leave the editor on 'note', turning a customer reply into a comment.
@@ -160,6 +194,11 @@ takeBack = (ticket, $scope, entry) ->
       cc:      entry.cc or ''
       subject: entry.subject or ''
     nofocus: false
+  )
+  App.Event.trigger('ui::ticket::addArticleAttachment',
+    ticket:      { id: ticket.id }
+    attachments: attachments
+    form_id:     ui.form_id
   )
   notify('success', 'In the editor — the scheduled time stays.')
   renderScheduled(ticket, $scope)
@@ -180,6 +219,8 @@ saveEditing = (ticket, params, sendAt, done) ->
       to:      params.to
       cc:      params.cc
       send_at: sendAt.toISOString()
+      form_id:          params.form_id
+      attachment_names: params.attachment_names
     )
     success: ->
       clearEditing(ticket.id)
@@ -287,6 +328,7 @@ renderScheduled = (ticket, $scope) ->
                          <div class="bubble-arrow"></div>
                          <div class="textBubble-content">
                            <div class="richtext-content js-scheduledSendBody"></div>
+                           <div class="js-scheduledSendFiles"></div>
                          </div>
                        </div>
                      </div>
@@ -314,6 +356,9 @@ renderScheduled = (ticket, $scope) ->
           # Assigned rather than concatenated into the markup: the body is
           # agent-authored HTML and has no business being parsed as template.
           $item.find('.js-scheduledSendBody').html(entry.body or '')
+          if entry.attachments?.length
+            $item.find('.js-scheduledSendFiles')
+              .html("<br><strong>#{T('Attachments')}:</strong><br>#{attachmentLinks(entry)}")
           $item.find('.js-scheduledSendWhen')
             .html("#{icon('clock', 'icon')} #{T('Scheduled for')} #{formatWhen(entry.send_at)}" +
               (if String(entry.id) is editId then " · #{T('being edited')}" else ''))
@@ -377,6 +422,8 @@ showModal = (ticket, params, suggestion, pending) ->
           send_at:      when_.toISOString()
           # Consumes the shared draft, exactly as sending immediately does.
           shared_draft_id: params.shared_draft_id
+          form_id:          params.form_id
+          attachment_names: params.attachment_names
         )
         success: ->
           notify('success', 'Reply scheduled.')
@@ -388,7 +435,7 @@ showModal = (ticket, params, suggestion, pending) ->
           renderScheduled(ticket, $scope) if $scope.length
         error: (xhr) ->
           response = xhr.responseJSON or {}
-          notify('error', response.error or 'Scheduling failed.')
+          notify('error', response.error_human or response.error or 'Scheduling failed.')
       )
     onShown: ->
       modal = @
@@ -408,6 +455,7 @@ openDialog = (ticket) ->
   return notify('error', 'Scheduling works for email replies only.') if editor.type isnt 'email'
 
   params = editor.ui.params()
+  params.attachment_names = attachmentNames(editor.ui)
   return notify('error', 'Please write the reply first.') if !params.body or !String(params.body).trim()
   # Merely switching the article type to email leaves To empty — only the reply
   # action fills it. Sending would silently go nowhere.
@@ -522,7 +570,7 @@ class ScheduledSend
       clearEditing(ticket.id)
       return true
 
-    showEditDecision(ticket, params)
+    showEditDecision(ticket, _.extend({}, params, { attachment_names: attachmentNames(ui) }))
     false
 
 App.Config.set('900-ScheduledSend', ScheduledSend, 'TicketZoomArticleAction')
@@ -591,6 +639,7 @@ class SidebarScheduledSend extends App.Controller
         # rendered as an empty box instead of the recipient.
         lines = ["#{esc(T('To'))}: #{esc(entry.to or '')}"]
         lines.push(esc(entry.subject)) if entry.subject
+        lines.push("#{esc(T('Attachments'))}:<br>#{attachmentLinks(entry)}") if entry.attachments?.length
         $row = $(
           """<div class="sidebar-block">
                <label>#{esc(T('Send at'))}</label>

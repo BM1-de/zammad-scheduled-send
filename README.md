@@ -6,8 +6,8 @@ later point in time — the "send later" feature that Zammad itself does not off
 
 > **Status: working prototype.** Scheduling a reply and having it delivered at
 > the chosen time is verified end to end on Zammad 7.1.2 (classic interface)
-> and 7.3 (classic interface and new desktop view). Attachments and recurring
-> schedules are not supported yet. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+> and 7.3 (classic interface and new desktop view). Attachments are
+> supported, recurring schedules are not. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 > for the design.
 
 ## What it looks like

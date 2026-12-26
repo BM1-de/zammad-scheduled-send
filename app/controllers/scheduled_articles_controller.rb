@@ -3,17 +3,22 @@ class ScheduledArticlesController < ApplicationController
 
   # GET /api/v1/scheduled_articles?ticket_id=42
   def index
-    render json: accessible_scope.where(ticket_id: params[:ticket_id]).reorder(send_at: :asc)
+    render json: accessible_scope.where(ticket_id: params[:ticket_id]).reorder(send_at: :asc).map { |record| as_result(record) }
   end
 
   # POST /api/v1/scheduled_articles
   def create
     record = ScheduledArticle.new(scheduled_article_params.merge(type_and_sender_by_name))
     authorize_ticket_access!(record.ticket_id)
-    record.save!
-    discard_shared_draft(record.ticket, params[:shared_draft_id])
+    # One transaction: a reply whose files cannot be taken over is not scheduled.
+    ActiveRecord::Base.transaction do
+      record.save!
+      attach_uploads(record)
+      discard_shared_draft(record.ticket, params[:shared_draft_id])
+    end
+    clear_uploads
 
-    render json: record, status: :created
+    render json: as_result(record), status: :created
   end
 
   # PUT /api/v1/scheduled_articles/:id
@@ -25,9 +30,14 @@ class ScheduledArticlesController < ApplicationController
       raise Exceptions::UnprocessableContent, __('This reply is not pending any more.')
     end
 
-    record.update!(scheduled_article_params.slice(:send_at, :body, :subject, :to, :cc))
+    ActiveRecord::Base.transaction do
+      # Files last: a rollback does not bring a file back that is off the disk.
+      record.update!(scheduled_article_params.slice(:send_at, :body, :subject, :to, :cc))
+      attach_uploads(record)
+    end
+    clear_uploads
 
-    render json: record
+    render json: as_result(record)
   end
 
   # DELETE /api/v1/scheduled_articles/:id
@@ -35,10 +45,52 @@ class ScheduledArticlesController < ApplicationController
     record = accessible_scope.find(params[:id])
     record.cancel!
 
-    render json: record
+    render json: as_result(record)
+  end
+
+  # POST /api/v1/scheduled_articles/:id/import_attachments
+  # Editing: the attached files go back into the editor along with the text.
+  def import_attachments
+    record = accessible_scope.find(params[:id])
+    authorize!(record, :update?)
+    if !record.pending?
+      raise Exceptions::UnprocessableContent, __('This reply is not pending any more.')
+    end
+
+    files = record.copy_files_to_uploads(params.require(:form_id))
+
+    render json: { attachments: files.map { |file| file_attributes(file) } }
   end
 
   private
+
+  def as_result(record)
+    record.as_json.merge('attachments' => record.attached_files.map { |file| file_attributes(file) })
+  end
+
+  def file_attributes(file)
+    {
+      id:          file.id,
+      filename:    file.filename,
+      size:        file.size,
+      contentType: file.preferences['Content-Type'],
+    }
+  end
+
+  # Without a form_id the caller says nothing about files: keep what is there.
+  def attach_uploads(record)
+    return if params[:form_id].blank?
+
+    record.attach_uploads!(params[:form_id], Array(params[:attachment_names]).map(&:to_s))
+  end
+
+  # The editor keeps its form_id, so files left behind would silently go out
+  # with the next reply written there.
+  def clear_uploads
+    return if params[:form_id].blank?
+
+    UploadCache.new(params[:form_id]).destroy
+  end
 
   def accessible_scope
     ScheduledArticle.where(ticket_id: TicketPolicy::ReadScope.new(current_user).resolve.select(:id))
